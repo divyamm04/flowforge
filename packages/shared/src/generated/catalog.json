@@ -1,0 +1,1070 @@
+{
+  "accepts": {
+    "text": [
+      "text",
+      "number",
+      "boolean",
+      "any"
+    ],
+    "number": [
+      "number",
+      "any"
+    ],
+    "boolean": [
+      "boolean",
+      "any"
+    ],
+    "json": [
+      "json",
+      "text",
+      "number",
+      "boolean",
+      "document[]",
+      "any"
+    ],
+    "file": [
+      "file",
+      "any"
+    ],
+    "document[]": [
+      "document[]",
+      "any"
+    ],
+    "embedding[]": [
+      "embedding[]",
+      "any"
+    ],
+    "collection": [
+      "collection"
+    ],
+    "any": [
+      "text",
+      "number",
+      "boolean",
+      "json",
+      "file",
+      "document[]",
+      "embedding[]",
+      "collection",
+      "any"
+    ]
+  },
+  "variablePattern": "\\{\\{\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\}\\}",
+  "nodeTypes": [
+    {
+      "type": "text_input",
+      "category": "input",
+      "label": "Text Input",
+      "description": "A fixed piece of text",
+      "icon": "Type",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "text",
+          "label": "Text",
+          "dataType": "text",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string",
+            "x-widget": "textarea"
+          }
+        },
+        "title": "TextInputConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "text": ""
+      }
+    },
+    {
+      "type": "file_upload",
+      "category": "input",
+      "label": "File Upload",
+      "description": "Extract text from PDF, TXT, MD or DOCX",
+      "icon": "FileUp",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "text",
+          "label": "Text",
+          "dataType": "text",
+          "required": false,
+          "multiple": true
+        },
+        {
+          "name": "file",
+          "label": "File",
+          "dataType": "file",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fileId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fileid",
+            "x-widget": "file"
+          }
+        },
+        "title": "FileUploadConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "fileId": null
+      }
+    },
+    {
+      "type": "url_fetch",
+      "category": "input",
+      "label": "URL Fetch",
+      "description": "Fetch a web page as clean text",
+      "icon": "Globe",
+      "inputs": [
+        {
+          "name": "url",
+          "label": "URL",
+          "dataType": "text",
+          "required": false,
+          "multiple": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "text",
+          "label": "Text",
+          "dataType": "text",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "title": "UrlFetchConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "url": ""
+      }
+    },
+    {
+      "type": "manual_trigger",
+      "category": "input",
+      "label": "Manual Trigger",
+      "description": "Start a run with a JSON payload",
+      "icon": "Play",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "payload",
+          "label": "Payload",
+          "dataType": "json",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "$defs": {
+          "JsonValue": {}
+        },
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/JsonValue",
+            "default": {},
+            "x-widget": "json"
+          }
+        },
+        "title": "ManualTriggerConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "payload": {}
+      }
+    },
+    {
+      "type": "llm",
+      "category": "ai",
+      "label": "LLM Prompt",
+      "description": "Prompt a model and stream its reply",
+      "icon": "MessageSquareText",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "text",
+          "label": "Text",
+          "dataType": "text",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": "prompt",
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "default": "ollama",
+            "enum": [
+              "ollama",
+              "gemini",
+              "groq",
+              "openai_compatible",
+              "anthropic"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "model": {
+            "default": "llama3.2:3b",
+            "title": "Model",
+            "type": "string"
+          },
+          "temperature": {
+            "default": 0.7,
+            "maximum": 2,
+            "minimum": 0,
+            "title": "Temperature",
+            "type": "number"
+          },
+          "systemPrompt": {
+            "default": "",
+            "title": "Systemprompt",
+            "type": "string",
+            "x-widget": "textarea"
+          },
+          "prompt": {
+            "default": "{{input}}",
+            "description": "Each {{variable}} becomes an input port.",
+            "title": "Prompt",
+            "type": "string",
+            "x-widget": "textarea"
+          }
+        },
+        "title": "LLMPromptConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "provider": "ollama",
+        "model": "llama3.2:3b",
+        "temperature": 0.7,
+        "systemPrompt": "",
+        "prompt": "{{input}}"
+      }
+    },
+    {
+      "type": "embeddings",
+      "category": "ai",
+      "label": "Embeddings",
+      "description": "Turn documents into vectors",
+      "icon": "Waypoints",
+      "inputs": [
+        {
+          "name": "documents",
+          "label": "Documents",
+          "dataType": "document[]",
+          "required": true,
+          "multiple": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "embeddings",
+          "label": "Embeddings",
+          "dataType": "embedding[]",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "default": "sentence-transformers/all-MiniLM-L6-v2",
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "title": "EmbeddingsConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "model": "sentence-transformers/all-MiniLM-L6-v2"
+      }
+    },
+    {
+      "type": "classifier",
+      "category": "ai",
+      "label": "Classifier",
+      "description": "Pick one label for a text",
+      "icon": "Tags",
+      "inputs": [
+        {
+          "name": "text",
+          "label": "Text",
+          "dataType": "text",
+          "required": true,
+          "multiple": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "label",
+          "label": "Label",
+          "dataType": "text",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "default": "ollama",
+            "enum": [
+              "ollama",
+              "gemini",
+              "groq",
+              "openai_compatible",
+              "anthropic"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "model": {
+            "default": "llama3.2:3b",
+            "title": "Model",
+            "type": "string"
+          },
+          "temperature": {
+            "default": 0,
+            "maximum": 2,
+            "minimum": 0,
+            "title": "Temperature",
+            "type": "number"
+          },
+          "labels": {
+            "default": [
+              "yes",
+              "no"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "minItems": 2,
+            "title": "Labels",
+            "type": "array"
+          },
+          "instructions": {
+            "default": "",
+            "title": "Instructions",
+            "type": "string",
+            "x-widget": "textarea"
+          }
+        },
+        "title": "ClassifierConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "provider": "ollama",
+        "model": "llama3.2:3b",
+        "temperature": 0.0,
+        "labels": [
+          "yes",
+          "no"
+        ],
+        "instructions": ""
+      }
+    },
+    {
+      "type": "extractor",
+      "category": "ai",
+      "label": "Structured Extractor",
+      "description": "Extract JSON matching a schema",
+      "icon": "Braces",
+      "inputs": [
+        {
+          "name": "text",
+          "label": "Text",
+          "dataType": "text",
+          "required": true,
+          "multiple": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "data",
+          "label": "Data",
+          "dataType": "json",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "$defs": {
+          "JsonValue": {}
+        },
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "default": "ollama",
+            "enum": [
+              "ollama",
+              "gemini",
+              "groq",
+              "openai_compatible",
+              "anthropic"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "model": {
+            "default": "llama3.2:3b",
+            "title": "Model",
+            "type": "string"
+          },
+          "temperature": {
+            "default": 0,
+            "maximum": 2,
+            "minimum": 0,
+            "title": "Temperature",
+            "type": "number"
+          },
+          "outputSchema": {
+            "$ref": "#/$defs/JsonValue",
+            "default": {
+              "type": "object",
+              "properties": {}
+            },
+            "x-widget": "json"
+          }
+        },
+        "title": "ExtractorConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "provider": "ollama",
+        "model": "llama3.2:3b",
+        "temperature": 0.0,
+        "outputSchema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "type": "text_splitter",
+      "category": "data",
+      "label": "Text Splitter",
+      "description": "Split text into overlapping chunks",
+      "icon": "Scissors",
+      "inputs": [
+        {
+          "name": "text",
+          "label": "Text",
+          "dataType": "text",
+          "required": true,
+          "multiple": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "documents",
+          "label": "Documents",
+          "dataType": "document[]",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "chunkSize": {
+            "default": 800,
+            "maximum": 8000,
+            "minimum": 50,
+            "title": "Chunksize",
+            "type": "integer"
+          },
+          "chunkOverlap": {
+            "default": 100,
+            "maximum": 4000,
+            "minimum": 0,
+            "title": "Chunkoverlap",
+            "type": "integer"
+          }
+        },
+        "title": "TextSplitterConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "chunkSize": 800,
+        "chunkOverlap": 100
+      }
+    },
+    {
+      "type": "vector_upsert",
+      "category": "data",
+      "label": "Vector Upsert",
+      "description": "Store documents with their vectors",
+      "icon": "DatabaseZap",
+      "inputs": [
+        {
+          "name": "documents",
+          "label": "Documents",
+          "dataType": "document[]",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "name": "embeddings",
+          "label": "Embeddings",
+          "dataType": "embedding[]",
+          "required": true,
+          "multiple": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "collection",
+          "label": "Collection",
+          "dataType": "collection",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "default": "default",
+            "title": "Collection",
+            "type": "string"
+          }
+        },
+        "title": "VectorUpsertConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "collection": "default"
+      }
+    },
+    {
+      "type": "vector_search",
+      "category": "data",
+      "label": "Vector Search",
+      "description": "Find the closest documents to a query",
+      "icon": "Search",
+      "inputs": [
+        {
+          "name": "query",
+          "label": "Query",
+          "dataType": "text",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "name": "collection",
+          "label": "Collection",
+          "dataType": "collection",
+          "required": true,
+          "multiple": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "documents",
+          "label": "Documents",
+          "dataType": "document[]",
+          "required": false,
+          "multiple": true
+        },
+        {
+          "name": "context",
+          "label": "Context",
+          "dataType": "text",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "topK": {
+            "default": 4,
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Topk",
+            "type": "integer"
+          }
+        },
+        "title": "VectorSearchConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "topK": 4
+      }
+    },
+    {
+      "type": "merge",
+      "category": "data",
+      "label": "Merge",
+      "description": "Combine several values into one",
+      "icon": "Merge",
+      "inputs": [
+        {
+          "name": "values",
+          "label": "Values",
+          "dataType": "any",
+          "required": true,
+          "multiple": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "list",
+          "label": "List",
+          "dataType": "json",
+          "required": false,
+          "multiple": true
+        },
+        {
+          "name": "text",
+          "label": "Text",
+          "dataType": "text",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "default": "list",
+            "enum": [
+              "list",
+              "concat"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "separator": {
+            "default": "\n\n",
+            "title": "Separator",
+            "type": "string"
+          }
+        },
+        "title": "MergeConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "mode": "list",
+        "separator": "\n\n"
+      }
+    },
+    {
+      "type": "template",
+      "category": "data",
+      "label": "Template",
+      "description": "Format values into text",
+      "icon": "TextCursorInput",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "text",
+          "label": "Text",
+          "dataType": "text",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": "template",
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "template": {
+            "default": "{{value}}",
+            "description": "Each {{variable}} becomes an input port.",
+            "title": "Template",
+            "type": "string",
+            "x-widget": "textarea"
+          }
+        },
+        "title": "TemplateConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "template": "{{value}}"
+      }
+    },
+    {
+      "type": "json_path",
+      "category": "data",
+      "label": "JSON Path",
+      "description": "Pick one field out of JSON",
+      "icon": "ListTree",
+      "inputs": [
+        {
+          "name": "json",
+          "label": "JSON",
+          "dataType": "json",
+          "required": true,
+          "multiple": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "label": "Value",
+          "dataType": "any",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "default": "$",
+            "description": "For example $.items[0].title",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "title": "JsonPathConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "path": "$"
+      }
+    },
+    {
+      "type": "if_else",
+      "category": "logic",
+      "label": "If / Else",
+      "description": "Send a value down one of two branches",
+      "icon": "Split",
+      "inputs": [
+        {
+          "name": "value",
+          "label": "Value",
+          "dataType": "any",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "name": "condition",
+          "label": "Condition",
+          "dataType": "any",
+          "required": false,
+          "multiple": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "true",
+          "label": "True",
+          "dataType": "any",
+          "required": false,
+          "multiple": true
+        },
+        {
+          "name": "false",
+          "label": "False",
+          "dataType": "any",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "operator": {
+            "default": "equals",
+            "enum": [
+              "equals",
+              "not_equals",
+              "contains",
+              "greater_than",
+              "less_than",
+              "truthy"
+            ],
+            "title": "Operator",
+            "type": "string"
+          },
+          "compareTo": {
+            "default": "",
+            "title": "Compareto",
+            "type": "string"
+          }
+        },
+        "title": "IfElseConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "operator": "equals",
+        "compareTo": ""
+      }
+    },
+    {
+      "type": "loop",
+      "category": "logic",
+      "label": "Loop",
+      "description": "Run a subgraph for each item in a list",
+      "icon": "Repeat",
+      "inputs": [
+        {
+          "name": "items",
+          "label": "Items",
+          "dataType": "json",
+          "required": true,
+          "multiple": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "results",
+          "label": "Results",
+          "dataType": "json",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": true,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "concurrency": {
+            "default": 3,
+            "maximum": 10,
+            "minimum": 1,
+            "title": "Concurrency",
+            "type": "integer"
+          }
+        },
+        "title": "LoopConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "concurrency": 3
+      }
+    },
+    {
+      "type": "http_request",
+      "category": "tool",
+      "label": "HTTP Request",
+      "description": "Call an HTTP API",
+      "icon": "Send",
+      "inputs": [
+        {
+          "name": "body",
+          "label": "Body",
+          "dataType": "json",
+          "required": false,
+          "multiple": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "body",
+          "label": "Body",
+          "dataType": "any",
+          "required": false,
+          "multiple": true
+        },
+        {
+          "name": "status",
+          "label": "Status",
+          "dataType": "number",
+          "required": false,
+          "multiple": true
+        }
+      ],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "default": "GET",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Headers",
+            "type": "object"
+          }
+        },
+        "title": "HttpRequestConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "method": "GET",
+        "url": "",
+        "headers": {}
+      }
+    },
+    {
+      "type": "text_output",
+      "category": "output",
+      "label": "Text Output",
+      "description": "Show text or rendered markdown",
+      "icon": "FileText",
+      "inputs": [
+        {
+          "name": "text",
+          "label": "Text",
+          "dataType": "text",
+          "required": true,
+          "multiple": false
+        }
+      ],
+      "outputs": [],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "renderMarkdown": {
+            "default": true,
+            "title": "Rendermarkdown",
+            "type": "boolean"
+          }
+        },
+        "title": "TextOutputConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "renderMarkdown": true
+      }
+    },
+    {
+      "type": "json_output",
+      "category": "output",
+      "label": "JSON Output",
+      "description": "Show a JSON result",
+      "icon": "FileJson",
+      "inputs": [
+        {
+          "name": "json",
+          "label": "JSON",
+          "dataType": "json",
+          "required": true,
+          "multiple": false
+        }
+      ],
+      "outputs": [],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "JsonOutputConfig",
+        "type": "object"
+      },
+      "defaultConfig": {}
+    },
+    {
+      "type": "webhook",
+      "category": "output",
+      "label": "Webhook",
+      "description": "POST a result to a URL",
+      "icon": "Webhook",
+      "inputs": [
+        {
+          "name": "payload",
+          "label": "Payload",
+          "dataType": "any",
+          "required": true,
+          "multiple": false
+        }
+      ],
+      "outputs": [],
+      "dynamicInputsFrom": null,
+      "container": false,
+      "configSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "title": "WebhookConfig",
+        "type": "object"
+      },
+      "defaultConfig": {
+        "url": ""
+      }
+    }
+  ]
+}

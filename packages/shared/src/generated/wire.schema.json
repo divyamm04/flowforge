@@ -1,0 +1,510 @@
+{
+  "$defs": {
+    "Flow": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "nodes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FlowNode"
+          },
+          "maxItems": 500,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "edges": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FlowEdge"
+          },
+          "maxItems": 2000,
+          "title": "Edges",
+          "type": "array"
+        },
+        "viewport": {
+          "$ref": "#/$defs/Viewport",
+          "default": {
+            "x": 0.0,
+            "y": 0.0,
+            "zoom": 1.0
+          }
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "createdAt": {
+          "format": "date-time",
+          "title": "Createdat",
+          "type": "string"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "title": "Updatedat",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "nodes",
+        "edges",
+        "viewport",
+        "id",
+        "version",
+        "createdAt",
+        "updatedAt"
+      ],
+      "title": "Flow",
+      "type": "object"
+    },
+    "FlowDocument": {
+      "additionalProperties": false,
+      "description": "A flow as edited. Drafts may be incomplete, so only referential integrity is enforced.\n\nPort types, required inputs and cycles are checked when the flow is run.",
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "nodes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FlowNode"
+          },
+          "maxItems": 500,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "edges": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FlowEdge"
+          },
+          "maxItems": 2000,
+          "title": "Edges",
+          "type": "array"
+        },
+        "viewport": {
+          "$ref": "#/$defs/Viewport",
+          "default": {
+            "x": 0.0,
+            "y": 0.0,
+            "zoom": 1.0
+          }
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "nodes",
+        "edges",
+        "viewport"
+      ],
+      "title": "FlowDocument",
+      "type": "object"
+    },
+    "FlowEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "sourcePort": {
+          "title": "Sourceport",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "targetPort": {
+          "title": "Targetport",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "sourcePort",
+        "target",
+        "targetPort"
+      ],
+      "title": "FlowEdge",
+      "type": "object"
+    },
+    "FlowNode": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Type",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "config": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "default": {},
+          "title": "Config",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "position",
+        "config"
+      ],
+      "title": "FlowNode",
+      "type": "object"
+    },
+    "FlowSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "title": "Updatedat",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "version",
+        "updatedAt"
+      ],
+      "title": "FlowSummary",
+      "type": "object"
+    },
+    "FlowUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "nodes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FlowNode"
+          },
+          "maxItems": 500,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "edges": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FlowEdge"
+          },
+          "maxItems": 2000,
+          "title": "Edges",
+          "type": "array"
+        },
+        "viewport": {
+          "$ref": "#/$defs/Viewport",
+          "default": {
+            "x": 0.0,
+            "y": 0.0,
+            "zoom": 1.0
+          }
+        },
+        "expectedVersion": {
+          "description": "Version the client last loaded",
+          "minimum": 1,
+          "title": "Expectedversion",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "nodes",
+        "edges",
+        "viewport",
+        "expectedVersion"
+      ],
+      "title": "FlowUpdate",
+      "type": "object"
+    },
+    "FlowVersionSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "createdAt": {
+          "format": "date-time",
+          "title": "Createdat",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "createdAt"
+      ],
+      "title": "FlowVersionSummary",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "NodeType": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "input",
+            "ai",
+            "data",
+            "logic",
+            "tool",
+            "output"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "icon": {
+          "description": "Lucide icon name",
+          "title": "Icon",
+          "type": "string"
+        },
+        "inputs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "outputs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "title": "Outputs",
+          "type": "array"
+        },
+        "dynamicInputsFrom": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Config key whose {{variables}} each become a required input port",
+          "title": "Dynamicinputsfrom"
+        },
+        "container": {
+          "default": false,
+          "description": "Node holds a nested subgraph",
+          "title": "Container",
+          "type": "boolean"
+        },
+        "configSchema": {
+          "additionalProperties": true,
+          "default": {},
+          "title": "Configschema",
+          "type": "object"
+        },
+        "defaultConfig": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "default": {},
+          "title": "Defaultconfig",
+          "type": "object"
+        }
+      },
+      "required": [
+        "type",
+        "category",
+        "label",
+        "description",
+        "icon",
+        "inputs",
+        "outputs",
+        "dynamicInputsFrom",
+        "container",
+        "configSchema",
+        "defaultConfig"
+      ],
+      "title": "NodeType",
+      "type": "object"
+    },
+    "Port": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "dataType": {
+          "enum": [
+            "text",
+            "number",
+            "boolean",
+            "json",
+            "file",
+            "document[]",
+            "embedding[]",
+            "collection",
+            "any"
+          ],
+          "title": "Datatype",
+          "type": "string"
+        },
+        "required": {
+          "default": false,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "multiple": {
+          "default": false,
+          "title": "Multiple",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "dataType",
+        "required",
+        "multiple"
+      ],
+      "title": "Port",
+      "type": "object"
+    },
+    "Position": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "Position",
+      "type": "object"
+    },
+    "Viewport": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "default": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "zoom": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Zoom",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "zoom"
+      ],
+      "title": "Viewport",
+      "type": "object"
+    }
+  }
+}
