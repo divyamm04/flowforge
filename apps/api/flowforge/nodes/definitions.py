@@ -1,0 +1,161 @@
+"""The v1 node library."""
+
+from typing import Literal
+
+from pydantic import Field, JsonValue
+
+from flowforge.nodes.base import Config, LLMConfig, define, multiline, out, port
+
+
+class TextInputConfig(Config):
+    text: str = multiline("")
+
+
+class FileUploadConfig(Config):
+    file_id: str | None = Field(default=None, json_schema_extra={"x-widget": "file"})
+
+
+class UrlFetchConfig(Config):
+    url: str = ""
+
+
+class ManualTriggerConfig(Config):
+    payload: JsonValue = Field(default={}, json_schema_extra={"x-widget": "json"})
+
+
+class LLMPromptConfig(LLMConfig):
+    system_prompt: str = multiline("")
+    prompt: str = multiline("{{input}}", "Each {{variable}} becomes an input port.")
+
+
+class EmbeddingsConfig(Config):
+    model: str = "sentence-transformers/all-MiniLM-L6-v2"
+
+
+class ClassifierConfig(LLMConfig):
+    temperature: float = Field(default=0, ge=0, le=2)
+    labels: list[str] = Field(default=["yes", "no"], min_length=2)
+    instructions: str = multiline("")
+
+
+EMPTY_SCHEMA: JsonValue = {"type": "object", "properties": {}}
+
+
+class ExtractorConfig(LLMConfig):
+    temperature: float = Field(default=0, ge=0, le=2)
+    output_schema: JsonValue = Field(default=EMPTY_SCHEMA, json_schema_extra={"x-widget": "json"})
+
+
+class TextSplitterConfig(Config):
+    chunk_size: int = Field(default=800, ge=50, le=8000)
+    chunk_overlap: int = Field(default=100, ge=0, le=4000)
+
+
+class VectorUpsertConfig(Config):
+    collection: str = "default"
+
+
+class VectorSearchConfig(Config):
+    top_k: int = Field(default=4, ge=1, le=50)
+
+
+class MergeConfig(Config):
+    mode: Literal["list", "concat"] = "list"
+    separator: str = "\n\n"
+
+
+class TemplateConfig(Config):
+    template: str = multiline("{{value}}", "Each {{variable}} becomes an input port.")
+
+
+class JsonPathConfig(Config):
+    path: str = Field(default="$", description="For example $.items[0].title")
+
+
+class IfElseConfig(Config):
+    operator: Literal["equals", "not_equals", "contains", "greater_than", "less_than", "truthy"] = (
+        "equals"
+    )
+    compare_to: str = ""
+
+
+class LoopConfig(Config):
+    concurrency: int = Field(default=3, ge=1, le=10)
+
+
+class HttpRequestConfig(Config):
+    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] = "GET"
+    url: str = ""
+    headers: dict[str, str] = {}
+
+
+class TextOutputConfig(Config):
+    render_markdown: bool = True
+
+
+class JsonOutputConfig(Config):
+    pass
+
+
+class WebhookConfig(Config):
+    url: str = ""
+
+
+TEXT_IN = port("text", "text")
+
+# fmt: off
+NODE_TYPES = [
+    define("text_input", "input", "Text Input", "A fixed piece of text", "Type",
+           TextInputConfig, outputs=[out("text", "text")]),
+    define("file_upload", "input", "File Upload", "Extract text from PDF, TXT, MD or DOCX",
+           "FileUp", FileUploadConfig, outputs=[out("text", "text"), out("file", "file")]),
+    define("url_fetch", "input", "URL Fetch", "Fetch a web page as clean text", "Globe",
+           UrlFetchConfig, inputs=[port("url", "text", label="URL", required=False)],
+           outputs=[out("text", "text")]),
+    define("manual_trigger", "input", "Manual Trigger", "Start a run with a JSON payload", "Play",
+           ManualTriggerConfig, outputs=[out("payload", "json")]),
+    define("llm", "ai", "LLM Prompt", "Prompt a model and stream its reply", "MessageSquareText",
+           LLMPromptConfig, outputs=[out("text", "text")], dynamic_inputs_from="prompt"),
+    define("embeddings", "ai", "Embeddings", "Turn documents into vectors", "Waypoints",
+           EmbeddingsConfig, inputs=[port("documents", "document[]")],
+           outputs=[out("embeddings", "embedding[]")]),
+    define("classifier", "ai", "Classifier", "Pick one label for a text", "Tags",
+           ClassifierConfig, inputs=[TEXT_IN], outputs=[out("label", "text")]),
+    define("extractor", "ai", "Structured Extractor", "Extract JSON matching a schema", "Braces",
+           ExtractorConfig, inputs=[TEXT_IN], outputs=[out("data", "json")]),
+    define("text_splitter", "data", "Text Splitter", "Split text into overlapping chunks",
+           "Scissors", TextSplitterConfig, inputs=[TEXT_IN],
+           outputs=[out("documents", "document[]")]),
+    define("vector_upsert", "data", "Vector Upsert", "Store documents with their vectors",
+           "DatabaseZap", VectorUpsertConfig,
+           inputs=[port("documents", "document[]"), port("embeddings", "embedding[]")],
+           outputs=[out("collection", "collection")]),
+    define("vector_search", "data", "Vector Search", "Find the closest documents to a query",
+           "Search", VectorSearchConfig,
+           inputs=[port("query", "text"), port("collection", "collection")],
+           outputs=[out("documents", "document[]"), out("context", "text")]),
+    define("merge", "data", "Merge", "Combine several values into one", "Merge", MergeConfig,
+           inputs=[port("values", "any", multiple=True)],
+           outputs=[out("list", "json"), out("text", "text")]),
+    define("template", "data", "Template", "Format values into text", "TextCursorInput",
+           TemplateConfig, outputs=[out("text", "text")], dynamic_inputs_from="template"),
+    define("json_path", "data", "JSON Path", "Pick one field out of JSON", "ListTree",
+           JsonPathConfig, inputs=[port("json", "json", label="JSON")],
+           outputs=[out("value", "any")]),
+    define("if_else", "logic", "If / Else", "Send a value down one of two branches", "Split",
+           IfElseConfig, inputs=[port("value", "any"), port("condition", "any", required=False)],
+           outputs=[out("true", "any"), out("false", "any")]),
+    define("loop", "logic", "Loop", "Run a subgraph for each item in a list", "Repeat",
+           LoopConfig, inputs=[port("items", "json")], outputs=[out("results", "json")],
+           container=True),
+    define("http_request", "tool", "HTTP Request", "Call an HTTP API", "Send", HttpRequestConfig,
+           inputs=[port("body", "json", required=False)],
+           outputs=[out("body", "any"), out("status", "number")]),
+    define("text_output", "output", "Text Output", "Show text or rendered markdown", "FileText",
+           TextOutputConfig, inputs=[TEXT_IN]),
+    define("json_output", "output", "JSON Output", "Show a JSON result", "FileJson",
+           JsonOutputConfig, inputs=[port("json", "json", label="JSON")]),
+    define("webhook", "output", "Webhook", "POST a result to a URL", "Webhook", WebhookConfig,
+           inputs=[port("payload", "any")]),
+]
+# fmt: on
