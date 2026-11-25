@@ -1,0 +1,124 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+:root {
+  color-scheme: dark;
+  --bg: #121417;
+  --surface: #1a1d21;
+  --raised: #22262b;
+  --line: #343a41;
+  --text: #eceef0;
+  --muted: #a3abb4;
+  --accent: #f2894b;
+  --on-accent: #1d0f05;
+  --danger: #f47c7c;
+
+  --cat-input: #6ea8fe;
+  --cat-ai: #b79cf7;
+  --cat-data: #4fcbbd;
+  --cat-logic: #e4bd4f;
+  --cat-tool: #ee8fb6;
+  --cat-output: #79cf8c;
+
+  --port-text: #79cf8c;
+  --port-number: #6ea8fe;
+  --port-boolean: #e4bd4f;
+  --port-json: #ee8fb6;
+  --port-file: #c9b08a;
+  --port-document: #4fcbbd;
+  --port-embedding: #b79cf7;
+  --port-collection: #e58f6b;
+  --port-any: #a3abb4;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-plex), system-ui, sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-plex), system-ui, sans-serif;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.react-flow {
+  --xy-background-color: var(--bg);
+  --xy-background-pattern-color: #30363d;
+  --xy-edge-stroke: #69737e;
+  --xy-edge-stroke-selected: var(--accent);
+  --xy-edge-stroke-width: 1.75;
+  --xy-connectionline-stroke: var(--accent);
+  --xy-minimap-background-color: var(--surface);
+  --xy-minimap-mask-background-color: rgb(18 20 23 / 70%);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--raised);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-border-color: var(--line);
+}
+
+.react-flow__attribution {
+  background: transparent;
+}
+
+/* The handle is a 24px hit area. The visible dot inside it carries the animations, because
+   React Flow positions the handle itself with a transform. */
+.react-flow__handle.port {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+
+.port-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--port-color);
+  background: var(--surface);
+  pointer-events: none;
+}
+
+.port-dot[data-connected="true"] {
+  background: var(--port-color);
+}
+
+.port:hover .port-dot {
+  background: var(--port-color);
+}
+
+.node-card {
+  animation: node-in 160ms ease-out;
+}
+
+@keyframes node-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node-card {
+    animation: none;
+  }
+}
