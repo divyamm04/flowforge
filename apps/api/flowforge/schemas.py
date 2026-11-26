@@ -19,6 +19,7 @@ Category = Literal["input", "ai", "data", "logic", "tool", "output"]
 
 MAX_NODES = 500
 MAX_EDGES = 2000
+MAX_FRAMES = 100
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -45,6 +46,9 @@ class Port(Wire):
     data_type: DataType
     required: bool = False
     multiple: bool = False
+    inner: bool = Field(
+        default=False, description="Sits on a container's inner edge and connects to its children"
+    )
 
 
 class NodeType(Wire):
@@ -75,11 +79,27 @@ class Viewport(Wire):
     zoom: float = Field(default=1, gt=0)
 
 
+class Size(Wire):
+    width: float = Field(gt=0, le=10_000)
+    height: float = Field(gt=0, le=10_000)
+
+
 class FlowNode(Wire):
     id: str = Field(min_length=1, max_length=64)
     type: str = Field(min_length=1, max_length=64)
-    position: Position
+    position: Position = Field(description="Relative to the parent when parent_id is set")
     config: dict[str, JsonValue] = {}
+    parent_id: str | None = Field(default=None, description="A frame or a container node")
+    size: Size | None = Field(default=None, description="Set for container nodes")
+
+
+class FlowFrame(Wire):
+    """A labelled box around nodes. Visual only: it is never executed."""
+
+    id: str = Field(min_length=1, max_length=64)
+    label: str = Field(default="", max_length=120)
+    position: Position
+    size: Size
 
 
 class FlowEdge(Wire):
@@ -100,13 +120,24 @@ class FlowDocument(Wire):
     description: str = Field(default="", max_length=2000)
     nodes: list[FlowNode] = Field(default=[], max_length=MAX_NODES)
     edges: list[FlowEdge] = Field(default=[], max_length=MAX_EDGES)
+    frames: list[FlowFrame] = Field(default=[], max_length=MAX_FRAMES)
     viewport: Viewport = Viewport()
 
     @model_validator(mode="after")
     def _check_references(self) -> Self:
         node_ids = {n.id for n in self.nodes}
-        if len(node_ids) != len(self.nodes):
-            raise ValueError("node ids must be unique")
+        frame_ids = {f.id for f in self.frames}
+        if len(node_ids | frame_ids) != len(self.nodes) + len(self.frames):
+            raise ValueError("node and frame ids must be unique")
+        parents = {n.id: n.parent_id for n in self.nodes}
+        for node in self.nodes:
+            parent = node.parent_id
+            if parent is None or parent in frame_ids:
+                continue
+            if parent not in node_ids:
+                raise ValueError(f"node {node.id} has a missing parent")
+            if parents[parent] is not None and parents[parent] not in frame_ids:
+                raise ValueError(f"node {node.id} is nested more than one container deep")
         if len({e.id for e in self.edges}) != len(self.edges):
             raise ValueError("edge ids must be unique")
         for edge in self.edges:
@@ -117,6 +148,9 @@ class FlowDocument(Wire):
 
 class FlowUpdate(FlowDocument):
     expected_version: int = Field(ge=1, description="Version the client last loaded")
+    checkpoint: bool = Field(
+        default=False, description="Always keep this save in version history (explicit saves)"
+    )
 
 
 class Flow(FlowDocument):
@@ -135,5 +169,7 @@ class FlowSummary(Wire):
 
 
 class FlowVersionSummary(Wire):
+    """A checkpoint in a flow's history. Versions are sparse: not every autosave is kept."""
+
     version: int
     created_at: UtcDatetime

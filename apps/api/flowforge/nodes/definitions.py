@@ -12,7 +12,7 @@ class TextInputConfig(Config):
 
 
 class FileUploadConfig(Config):
-    file_id: str | None = Field(default=None, json_schema_extra={"x-widget": "file"})
+    file_id: str | None = Field(default=None, title="File", json_schema_extra={"x-widget": "file"})
 
 
 class UrlFetchConfig(Config):
@@ -56,7 +56,7 @@ class VectorUpsertConfig(Config):
 
 
 class VectorSearchConfig(Config):
-    top_k: int = Field(default=4, ge=1, le=50)
+    top_k: int = Field(default=4, ge=1, le=50, title="Results to return")
 
 
 class MergeConfig(Config):
@@ -146,7 +146,10 @@ NODE_TYPES = [
            IfElseConfig, inputs=[port("value", "any"), port("condition", "any", required=False)],
            outputs=[out("true", "any"), out("false", "any")]),
     define("loop", "logic", "Loop", "Run a subgraph for each item in a list", "Repeat",
-           LoopConfig, inputs=[port("items", "json")], outputs=[out("results", "json")],
+           LoopConfig,
+           inputs=[port("items", "json"),
+                   port("result", "any", label="Result per item", inner=True)],
+           outputs=[out("results", "json"), out("item", "any", "Each item", inner=True)],
            container=True),
     define("http_request", "tool", "HTTP Request", "Call an HTTP API", "Send", HttpRequestConfig,
            inputs=[port("body", "json", required=False)],

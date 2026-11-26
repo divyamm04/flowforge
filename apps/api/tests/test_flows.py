@@ -17,7 +17,7 @@ async def test_round_trip(client: AsyncClient) -> None:
     flow = await create(client, nodes=[NODE])
     loaded = (await client.get(f"/api/flows/{flow['id']}")).json()
     assert loaded == flow
-    assert loaded["nodes"] == [NODE]
+    assert loaded["nodes"] == [{**NODE, "parentId": None, "size": None}]
     assert loaded["createdAt"].endswith("Z")
 
 
@@ -42,9 +42,20 @@ async def test_history_keeps_newest_twenty(client: AsyncClient) -> None:
     flow = await create(client)
     url = f"/api/flows/{flow['id']}"
     for version in range(1, 25):
-        await client.put(url, json={"name": "x", "expectedVersion": version})
+        body = {"name": "x", "expectedVersion": version, "checkpoint": True}
+        await client.put(url, json=body)
     kept = [v["version"] for v in (await client.get(f"{url}/versions")).json()]
     assert kept == list(range(25, 5, -1))
+
+
+async def test_autosaves_do_not_flood_history(client: AsyncClient) -> None:
+    flow = await create(client)
+    url = f"/api/flows/{flow['id']}"
+    for version in range(1, 6):
+        await client.put(url, json={"name": "x", "expectedVersion": version})
+    await client.put(url, json={"name": "x", "expectedVersion": 6, "checkpoint": True})
+    kept = [v["version"] for v in (await client.get(f"{url}/versions")).json()]
+    assert kept == [7, 1]
 
 
 async def test_dangling_edge_rejected(client: AsyncClient) -> None:
@@ -60,3 +71,41 @@ async def test_deleted_flow_is_gone(client: AsyncClient) -> None:
     assert (await client.get(url)).status_code == 404
     assert (await client.put(url, json={"name": "x", "expectedVersion": 1})).status_code == 404
     assert (await client.get("/api/flows")).json() == []
+
+
+LOOP = {
+    "id": "loop",
+    "type": "loop",
+    "position": {"x": 0, "y": 0},
+    "size": {"width": 400, "height": 300},
+}
+FRAME = {
+    "id": "frame",
+    "label": "RAG",
+    "position": {"x": 0, "y": 0},
+    "size": {"width": 900, "height": 600},
+}
+
+
+def child(node_id: str, parent: str) -> dict[str, Any]:
+    return {**NODE, "id": node_id, "parentId": parent}
+
+
+async def test_containers_and_frames_round_trip(client: AsyncClient) -> None:
+    nodes = [{**LOOP, "parentId": "frame"}, child("a", "loop"), child("b", "frame")]
+    flow = await create(client, nodes=nodes, frames=[FRAME])
+    loaded = (await client.get(f"/api/flows/{flow['id']}")).json()
+    assert loaded["frames"][0]["label"] == "RAG"
+    parents = {n["id"]: n["parentId"] for n in loaded["nodes"]}
+    assert parents == {"loop": "frame", "a": "loop", "b": "frame"}
+
+
+async def test_bad_nesting_rejected(client: AsyncClient) -> None:
+    cases: list[tuple[list[dict[str, Any]], list[dict[str, Any]]]] = [
+        ([child("a", "nowhere")], []),
+        ([LOOP, {**LOOP, "id": "inner", "parentId": "loop"}, child("a", "inner")], []),
+        ([{**NODE, "id": "frame"}], [FRAME]),
+    ]
+    for nodes, frames in cases:
+        body = {"name": "x", "nodes": nodes, "frames": frames}
+        assert (await client.post("/api/flows", json=body)).status_code == 422, nodes

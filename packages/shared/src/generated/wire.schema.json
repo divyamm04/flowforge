@@ -33,6 +33,15 @@
           "title": "Edges",
           "type": "array"
         },
+        "frames": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FlowFrame"
+          },
+          "maxItems": 100,
+          "title": "Frames",
+          "type": "array"
+        },
         "viewport": {
           "$ref": "#/$defs/Viewport",
           "default": {
@@ -65,6 +74,7 @@
         "description",
         "nodes",
         "edges",
+        "frames",
         "viewport",
         "id",
         "version",
@@ -108,6 +118,15 @@
           "title": "Edges",
           "type": "array"
         },
+        "frames": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FlowFrame"
+          },
+          "maxItems": 100,
+          "title": "Frames",
+          "type": "array"
+        },
         "viewport": {
           "$ref": "#/$defs/Viewport",
           "default": {
@@ -122,6 +141,7 @@
         "description",
         "nodes",
         "edges",
+        "frames",
         "viewport"
       ],
       "title": "FlowDocument",
@@ -163,6 +183,38 @@
       "title": "FlowEdge",
       "type": "object"
     },
+    "FlowFrame": {
+      "additionalProperties": false,
+      "description": "A labelled box around nodes. Visual only: it is never executed.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 120,
+          "title": "Label",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "size": {
+          "$ref": "#/$defs/Size"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "position",
+        "size"
+      ],
+      "title": "FlowFrame",
+      "type": "object"
+    },
     "FlowNode": {
       "additionalProperties": false,
       "properties": {
@@ -179,7 +231,8 @@
           "type": "string"
         },
         "position": {
-          "$ref": "#/$defs/Position"
+          "$ref": "#/$defs/Position",
+          "description": "Relative to the parent when parent_id is set"
         },
         "config": {
           "additionalProperties": {
@@ -188,13 +241,40 @@
           "default": {},
           "title": "Config",
           "type": "object"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A frame or a container node",
+          "title": "Parentid"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set for container nodes"
         }
       },
       "required": [
         "id",
         "type",
         "position",
-        "config"
+        "config",
+        "parentId",
+        "size"
       ],
       "title": "FlowNode",
       "type": "object"
@@ -267,6 +347,15 @@
           "title": "Edges",
           "type": "array"
         },
+        "frames": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FlowFrame"
+          },
+          "maxItems": 100,
+          "title": "Frames",
+          "type": "array"
+        },
         "viewport": {
           "$ref": "#/$defs/Viewport",
           "default": {
@@ -280,6 +369,12 @@
           "minimum": 1,
           "title": "Expectedversion",
           "type": "integer"
+        },
+        "checkpoint": {
+          "default": false,
+          "description": "Always keep this save in version history (explicit saves)",
+          "title": "Checkpoint",
+          "type": "boolean"
         }
       },
       "required": [
@@ -287,14 +382,17 @@
         "description",
         "nodes",
         "edges",
+        "frames",
         "viewport",
-        "expectedVersion"
+        "expectedVersion",
+        "checkpoint"
       ],
       "title": "FlowUpdate",
       "type": "object"
     },
     "FlowVersionSummary": {
       "additionalProperties": false,
+      "description": "A checkpoint in a flow's history. Versions are sparse: not every autosave is kept.",
       "properties": {
         "version": {
           "title": "Version",
@@ -447,6 +545,12 @@
           "default": false,
           "title": "Multiple",
           "type": "boolean"
+        },
+        "inner": {
+          "default": false,
+          "description": "Sits on a container's inner edge and connects to its children",
+          "title": "Inner",
+          "type": "boolean"
         }
       },
       "required": [
@@ -454,7 +558,8 @@
         "label",
         "dataType",
         "required",
-        "multiple"
+        "multiple",
+        "inner"
       ],
       "title": "Port",
       "type": "object"
@@ -476,6 +581,29 @@
         "y"
       ],
       "title": "Position",
+      "type": "object"
+    },
+    "Size": {
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "exclusiveMinimum": 0,
+          "maximum": 10000,
+          "title": "Width",
+          "type": "number"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "maximum": 10000,
+          "title": "Height",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "title": "Size",
       "type": "object"
     },
     "Viewport": {

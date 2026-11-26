@@ -31,8 +31,18 @@ ACCEPTS: dict[DataType, list[DataType]] = {
 }  # fmt: skip
 
 
+def _title(name: str, _info: object) -> str:
+    """Form label from the Python name: "system_prompt" becomes "System prompt"."""
+    return name.replace("_", " ").capitalize()
+
+
 class Config(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+        field_title_generator=_title,
+    )
 
 
 class LLMConfig(Config):
@@ -57,6 +67,7 @@ def port(
     label: str | None = None,
     required: bool = True,
     multiple: bool = False,
+    inner: bool = False,
 ) -> Port:
     return Port(
         name=name,
@@ -64,11 +75,12 @@ def port(
         data_type=data_type,
         required=required,
         multiple=multiple,
+        inner=inner,
     )
 
 
-def out(name: str, data_type: DataType, label: str | None = None) -> Port:
-    return port(name, data_type, label=label, required=False, multiple=True)
+def out(name: str, data_type: DataType, label: str | None = None, *, inner: bool = False) -> Port:
+    return port(name, data_type, label=label, required=False, multiple=True, inner=inner)
 
 
 def define(

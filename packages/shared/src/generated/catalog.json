@@ -64,7 +64,8 @@
           "label": "Text",
           "dataType": "text",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -99,14 +100,16 @@
           "label": "Text",
           "dataType": "text",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         },
         {
           "name": "file",
           "label": "File",
           "dataType": "file",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -124,7 +127,7 @@
               }
             ],
             "default": null,
-            "title": "Fileid",
+            "title": "File",
             "x-widget": "file"
           }
         },
@@ -147,7 +150,8 @@
           "label": "URL",
           "dataType": "text",
           "required": false,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [
@@ -156,7 +160,8 @@
           "label": "Text",
           "dataType": "text",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -190,7 +195,8 @@
           "label": "Payload",
           "dataType": "json",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -204,6 +210,7 @@
           "payload": {
             "$ref": "#/$defs/JsonValue",
             "default": {},
+            "title": "Payload",
             "x-widget": "json"
           }
         },
@@ -227,7 +234,8 @@
           "label": "Text",
           "dataType": "text",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": "prompt",
@@ -261,7 +269,7 @@
           },
           "systemPrompt": {
             "default": "",
-            "title": "Systemprompt",
+            "title": "System prompt",
             "type": "string",
             "x-widget": "textarea"
           },
@@ -296,7 +304,8 @@
           "label": "Documents",
           "dataType": "document[]",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [
@@ -305,7 +314,8 @@
           "label": "Embeddings",
           "dataType": "embedding[]",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -338,7 +348,8 @@
           "label": "Text",
           "dataType": "text",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [
@@ -347,7 +358,8 @@
           "label": "Label",
           "dataType": "text",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -424,7 +436,8 @@
           "label": "Text",
           "dataType": "text",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [
@@ -433,7 +446,8 @@
           "label": "Data",
           "dataType": "json",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -474,6 +488,7 @@
               "type": "object",
               "properties": {}
             },
+            "title": "Output schema",
             "x-widget": "json"
           }
         },
@@ -502,7 +517,8 @@
           "label": "Text",
           "dataType": "text",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [
@@ -511,7 +527,8 @@
           "label": "Documents",
           "dataType": "document[]",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -523,14 +540,14 @@
             "default": 800,
             "maximum": 8000,
             "minimum": 50,
-            "title": "Chunksize",
+            "title": "Chunk size",
             "type": "integer"
           },
           "chunkOverlap": {
             "default": 100,
             "maximum": 4000,
             "minimum": 0,
-            "title": "Chunkoverlap",
+            "title": "Chunk overlap",
             "type": "integer"
           }
         },
@@ -554,14 +571,16 @@
           "label": "Documents",
           "dataType": "document[]",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         },
         {
           "name": "embeddings",
           "label": "Embeddings",
           "dataType": "embedding[]",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [
@@ -570,7 +589,8 @@
           "label": "Collection",
           "dataType": "collection",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -603,14 +623,16 @@
           "label": "Query",
           "dataType": "text",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         },
         {
           "name": "collection",
           "label": "Collection",
           "dataType": "collection",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [
@@ -619,14 +641,16 @@
           "label": "Documents",
           "dataType": "document[]",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         },
         {
           "name": "context",
           "label": "Context",
           "dataType": "text",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -638,7 +662,7 @@
             "default": 4,
             "maximum": 50,
             "minimum": 1,
-            "title": "Topk",
+            "title": "Results to return",
             "type": "integer"
           }
         },
@@ -661,7 +685,8 @@
           "label": "Values",
           "dataType": "any",
           "required": true,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "outputs": [
@@ -670,14 +695,16 @@
           "label": "List",
           "dataType": "json",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         },
         {
           "name": "text",
           "label": "Text",
           "dataType": "text",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -721,7 +748,8 @@
           "label": "Text",
           "dataType": "text",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": "template",
@@ -756,7 +784,8 @@
           "label": "JSON",
           "dataType": "json",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [
@@ -765,7 +794,8 @@
           "label": "Value",
           "dataType": "any",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -799,14 +829,16 @@
           "label": "Value",
           "dataType": "any",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         },
         {
           "name": "condition",
           "label": "Condition",
           "dataType": "any",
           "required": false,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [
@@ -815,14 +847,16 @@
           "label": "True",
           "dataType": "any",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         },
         {
           "name": "false",
           "label": "False",
           "dataType": "any",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -845,7 +879,7 @@
           },
           "compareTo": {
             "default": "",
-            "title": "Compareto",
+            "title": "Compare to",
             "type": "string"
           }
         },
@@ -869,7 +903,16 @@
           "label": "Items",
           "dataType": "json",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
+        },
+        {
+          "name": "result",
+          "label": "Result per item",
+          "dataType": "any",
+          "required": true,
+          "multiple": false,
+          "inner": true
         }
       ],
       "outputs": [
@@ -878,7 +921,16 @@
           "label": "Results",
           "dataType": "json",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
+        },
+        {
+          "name": "item",
+          "label": "Each item",
+          "dataType": "any",
+          "required": false,
+          "multiple": true,
+          "inner": true
         }
       ],
       "dynamicInputsFrom": null,
@@ -913,7 +965,8 @@
           "label": "Body",
           "dataType": "json",
           "required": false,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [
@@ -922,14 +975,16 @@
           "label": "Body",
           "dataType": "any",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         },
         {
           "name": "status",
           "label": "Status",
           "dataType": "number",
           "required": false,
-          "multiple": true
+          "multiple": true,
+          "inner": false
         }
       ],
       "dynamicInputsFrom": null,
@@ -984,7 +1039,8 @@
           "label": "Text",
           "dataType": "text",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [],
@@ -995,7 +1051,7 @@
         "properties": {
           "renderMarkdown": {
             "default": true,
-            "title": "Rendermarkdown",
+            "title": "Render markdown",
             "type": "boolean"
           }
         },
@@ -1018,7 +1074,8 @@
           "label": "JSON",
           "dataType": "json",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [],
@@ -1044,7 +1101,8 @@
           "label": "Payload",
           "dataType": "any",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "inner": false
         }
       ],
       "outputs": [],

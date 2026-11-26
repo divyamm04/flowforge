@@ -6,6 +6,7 @@ export interface WireSchemas {
   Flow?: Flow;
   FlowDocument?: FlowDocument;
   FlowEdge?: FlowEdge;
+  FlowFrame?: FlowFrame;
   FlowNode?: FlowNode;
   FlowSummary?: FlowSummary;
   FlowUpdate?: FlowUpdate;
@@ -13,7 +14,8 @@ export interface WireSchemas {
   JsonValue?: JsonValue;
   NodeType?: NodeType;
   Port?: Port;
-  Position?: Position;
+  Position?: Position1;
+  Size?: Size;
   Viewport?: Viewport;
 }
 export interface Flow {
@@ -27,6 +29,10 @@ export interface Flow {
    * @maxItems 2000
    */
   edges: FlowEdge[];
+  /**
+   * @maxItems 100
+   */
+  frames: FlowFrame[];
   viewport: Viewport;
   id: string;
   version: number;
@@ -40,10 +46,25 @@ export interface FlowNode {
   config: {
     [k: string]: JsonValue;
   };
+  /**
+   * A frame or a container node
+   */
+  parentId: string | null;
+  /**
+   * Set for container nodes
+   */
+  size: Size | null;
 }
+/**
+ * Relative to the parent when parent_id is set
+ */
 export interface Position {
   x: number;
   y: number;
+}
+export interface Size {
+  width: number;
+  height: number;
 }
 export interface FlowEdge {
   id: string;
@@ -51,6 +72,19 @@ export interface FlowEdge {
   sourcePort: string;
   target: string;
   targetPort: string;
+}
+/**
+ * A labelled box around nodes. Visual only: it is never executed.
+ */
+export interface FlowFrame {
+  id: string;
+  label: string;
+  position: Position1;
+  size: Size;
+}
+export interface Position1 {
+  x: number;
+  y: number;
 }
 export interface Viewport {
   x: number;
@@ -73,6 +107,10 @@ export interface FlowDocument {
    * @maxItems 2000
    */
   edges: FlowEdge[];
+  /**
+   * @maxItems 100
+   */
+  frames: FlowFrame[];
   viewport: Viewport;
 }
 export interface FlowSummary {
@@ -93,12 +131,23 @@ export interface FlowUpdate {
    * @maxItems 2000
    */
   edges: FlowEdge[];
+  /**
+   * @maxItems 100
+   */
+  frames: FlowFrame[];
   viewport: Viewport;
   /**
    * Version the client last loaded
    */
   expectedVersion: number;
+  /**
+   * Always keep this save in version history (explicit saves)
+   */
+  checkpoint: boolean;
 }
+/**
+ * A checkpoint in a flow's history. Versions are sparse: not every autosave is kept.
+ */
 export interface FlowVersionSummary {
   version: number;
   createdAt: string;
@@ -135,4 +184,8 @@ export interface Port {
   dataType: "text" | "number" | "boolean" | "json" | "file" | "document[]" | "embedding[]" | "collection" | "any";
   required: boolean;
   multiple: boolean;
+  /**
+   * Sits on a container's inner edge and connects to its children
+   */
+  inner: boolean;
 }

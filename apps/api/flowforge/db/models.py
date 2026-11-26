@@ -26,6 +26,7 @@ class FlowRow(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     nodes: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     edges: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    frames: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
     viewport: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     version: Mapped[int] = mapped_column(default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

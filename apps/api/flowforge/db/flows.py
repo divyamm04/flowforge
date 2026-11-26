@@ -1,14 +1,21 @@
-"""Flow persistence. Every save appends a version; only the newest N are kept."""
+"""Flow persistence.
 
-from datetime import UTC, datetime
+Every save bumps `flows.version`, which guards against lost updates. Only checkpoints are copied
+into history: explicit saves, plus at most one autosave per CHECKPOINT_INTERVAL. Otherwise
+autosaving every few seconds would push real checkpoints out of the newest N.
+"""
+
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from flowforge.db.models import FlowRow, FlowVersionRow
 from flowforge.schemas import FlowDocument, FlowUpdate
 from flowforge.settings import settings
+
+CHECKPOINT_INTERVAL = timedelta(minutes=10)
 
 
 class VersionConflict(Exception):
@@ -16,7 +23,7 @@ class VersionConflict(Exception):
 
 
 def _document(doc: FlowDocument) -> dict[str, Any]:
-    return doc.model_dump(mode="json", by_alias=True, exclude={"expected_version"})
+    return doc.model_dump(mode="json", by_alias=True, exclude={"expected_version", "checkpoint"})
 
 
 async def create(session: AsyncSession, doc: FlowDocument) -> FlowRow:
@@ -50,15 +57,39 @@ async def save(session: AsyncSession, flow_id: str, doc: FlowUpdate) -> FlowRow 
         if await get(session, flow_id) is None:
             return None
         raise VersionConflict
-    session.add(FlowVersionRow(flow_id=flow_id, version=version, snapshot=_document(doc)))
-    await session.execute(
-        delete(FlowVersionRow).where(
-            FlowVersionRow.flow_id == flow_id,
-            FlowVersionRow.version <= version - settings.version_history_limit,
-        )
-    )
+    if doc.checkpoint or await _checkpoint_due(session, flow_id):
+        session.add(FlowVersionRow(flow_id=flow_id, version=version, snapshot=_document(doc)))
+        await session.flush()
+        await _prune(session, flow_id)
     await session.commit()
     return await session.get(FlowRow, flow_id, populate_existing=True)
+
+
+async def _checkpoint_due(session: AsyncSession, flow_id: str) -> bool:
+    latest = await session.scalar(
+        select(func.max(FlowVersionRow.created_at)).where(FlowVersionRow.flow_id == flow_id)
+    )
+    if latest is None:
+        return True
+    if latest.tzinfo is None:  # SQLite drops the timezone; stored values are UTC
+        latest = latest.replace(tzinfo=UTC)
+    return bool(datetime.now(UTC) - latest >= CHECKPOINT_INTERVAL)
+
+
+async def _prune(session: AsyncSession, flow_id: str) -> None:
+    oldest_kept = await session.scalar(
+        select(FlowVersionRow.version)
+        .where(FlowVersionRow.flow_id == flow_id)
+        .order_by(FlowVersionRow.version.desc())
+        .offset(settings.version_history_limit - 1)
+        .limit(1)
+    )
+    if oldest_kept is not None:
+        await session.execute(
+            delete(FlowVersionRow).where(
+                FlowVersionRow.flow_id == flow_id, FlowVersionRow.version < oldest_kept
+            )
+        )
 
 
 async def remove(session: AsyncSession, flow_id: str) -> bool:
