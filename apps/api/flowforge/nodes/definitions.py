@@ -1,10 +1,16 @@
 """The v1 node library."""
 
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, JsonValue
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
+from pydantic import Field, JsonValue, model_validator
 
 from flowforge.nodes.base import Config, LLMConfig, define, multiline, out, port
+from flowforge.schemas import NodeSettings
+
+# Calls to models and the network fail transiently, so they retry by default.
+NETWORK = NodeSettings(max_attempts=3, backoff_seconds=1.0, timeout_seconds=120)
 
 
 class TextInputConfig(Config):
@@ -45,10 +51,26 @@ class ExtractorConfig(LLMConfig):
     temperature: float = Field(default=0, ge=0, le=2)
     output_schema: JsonValue = Field(default=EMPTY_SCHEMA, json_schema_extra={"x-widget": "json"})
 
+    @model_validator(mode="after")
+    def _schema_is_valid(self) -> Self:
+        if not isinstance(self.output_schema, dict):
+            raise ValueError("Output schema must be a JSON Schema object")
+        try:
+            Draft202012Validator.check_schema(self.output_schema)
+        except SchemaError as e:
+            raise ValueError(f"Output schema is not a valid JSON Schema: {e.message}") from None
+        return self
+
 
 class TextSplitterConfig(Config):
     chunk_size: int = Field(default=800, ge=50, le=8000)
     chunk_overlap: int = Field(default=100, ge=0, le=4000)
+
+    @model_validator(mode="after")
+    def _overlap_fits(self) -> Self:
+        if self.chunk_overlap >= self.chunk_size:
+            raise ValueError("Chunk overlap must be smaller than chunk size")
+        return self
 
 
 class VectorUpsertConfig(Config):
@@ -111,18 +133,19 @@ NODE_TYPES = [
            "FileUp", FileUploadConfig, outputs=[out("text", "text"), out("file", "file")]),
     define("url_fetch", "input", "URL Fetch", "Fetch a web page as clean text", "Globe",
            UrlFetchConfig, inputs=[port("url", "text", label="URL", required=False)],
-           outputs=[out("text", "text")]),
+           outputs=[out("text", "text")], settings=NETWORK),
     define("manual_trigger", "input", "Manual Trigger", "Start a run with a JSON payload", "Play",
            ManualTriggerConfig, outputs=[out("payload", "json")]),
     define("llm", "ai", "LLM Prompt", "Prompt a model and stream its reply", "MessageSquareText",
-           LLMPromptConfig, outputs=[out("text", "text")], dynamic_inputs_from="prompt"),
+           LLMPromptConfig, outputs=[out("text", "text")], dynamic_inputs_from="prompt",
+           settings=NETWORK),
     define("embeddings", "ai", "Embeddings", "Turn documents into vectors", "Waypoints",
            EmbeddingsConfig, inputs=[port("documents", "document[]")],
            outputs=[out("embeddings", "embedding[]")]),
     define("classifier", "ai", "Classifier", "Pick one label for a text", "Tags",
-           ClassifierConfig, inputs=[TEXT_IN], outputs=[out("label", "text")]),
+           ClassifierConfig, inputs=[TEXT_IN], outputs=[out("label", "text")], settings=NETWORK),
     define("extractor", "ai", "Structured Extractor", "Extract JSON matching a schema", "Braces",
-           ExtractorConfig, inputs=[TEXT_IN], outputs=[out("data", "json")]),
+           ExtractorConfig, inputs=[TEXT_IN], outputs=[out("data", "json")], settings=NETWORK),
     define("text_splitter", "data", "Text Splitter", "Split text into overlapping chunks",
            "Scissors", TextSplitterConfig, inputs=[TEXT_IN],
            outputs=[out("documents", "document[]")]),
@@ -153,7 +176,7 @@ NODE_TYPES = [
            container=True),
     define("http_request", "tool", "HTTP Request", "Call an HTTP API", "Send", HttpRequestConfig,
            inputs=[port("body", "json", required=False)],
-           outputs=[out("body", "any"), out("status", "number")]),
+           outputs=[out("body", "any"), out("status", "number")], settings=NETWORK),
     define("text_output", "output", "Text Output", "Show text or rendered markdown", "FileText",
            TextOutputConfig, inputs=[TEXT_IN]),
     define("json_output", "output", "JSON Output", "Show a JSON result", "FileJson",

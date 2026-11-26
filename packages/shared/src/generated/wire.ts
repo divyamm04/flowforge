@@ -12,10 +12,14 @@ export interface WireSchemas {
   FlowUpdate?: FlowUpdate;
   FlowVersionSummary?: FlowVersionSummary;
   JsonValue?: JsonValue;
+  NodeSettings?: NodeSettings;
   NodeType?: NodeType;
   Port?: Port;
   Position?: Position1;
+  RunEvent?: RunEvent;
   Size?: Size;
+  ValidationIssue?: ValidationIssue;
+  ValidationResult?: ValidationResult;
   Viewport?: Viewport;
 }
 export interface Flow {
@@ -54,6 +58,10 @@ export interface FlowNode {
    * Set for container nodes
    */
   size: Size | null;
+  /**
+   * None uses the type's defaults
+   */
+  settings: NodeSettings | null;
 }
 /**
  * Relative to the parent when parent_id is set
@@ -65,6 +73,23 @@ export interface Position {
 export interface Size {
   width: number;
   height: number;
+}
+/**
+ * How the engine runs a node. Not part of the node's own config.
+ */
+export interface NodeSettings {
+  /**
+   * Tries for transient errors
+   */
+  maxAttempts: number;
+  /**
+   * First retry delay; doubles each retry
+   */
+  backoffSeconds: number;
+  /**
+   * Per attempt
+   */
+  timeoutSeconds: number;
 }
 export interface FlowEdge {
   id: string;
@@ -177,6 +202,7 @@ export interface NodeType {
   defaultConfig: {
     [k: string]: JsonValue;
   };
+  defaultSettings: NodeSettings;
 }
 export interface Port {
   name: string;
@@ -188,4 +214,48 @@ export interface Port {
    * Sits on a container's inner edge and connects to its children
    */
   inner: boolean;
+}
+/**
+ * One step of a run. Streamed to the browser and stored, so a run can be replayed.
+ */
+export interface RunEvent {
+  runId: string;
+  /**
+   * Increases by one per event within a run
+   */
+  seq: number;
+  /**
+   * Unix time in seconds
+   */
+  ts: number;
+  type:
+    | "run_started"
+    | "node_queued"
+    | "node_started"
+    | "node_token"
+    | "node_log"
+    | "node_retrying"
+    | "node_succeeded"
+    | "node_failed"
+    | "node_skipped"
+    | "node_cancelled"
+    | "edge_data"
+    | "run_finished";
+  nodeId: string | null;
+  edgeId: string | null;
+  payload: {
+    [k: string]: JsonValue;
+  };
+}
+/**
+ * Something that stops a flow from running, pinned to a node or edge when possible.
+ */
+export interface ValidationIssue {
+  code: string;
+  message: string;
+  nodeId: string | null;
+  edgeId: string | null;
+}
+export interface ValidationResult {
+  issues: ValidationIssue[];
 }

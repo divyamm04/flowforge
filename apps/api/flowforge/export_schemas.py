@@ -22,6 +22,8 @@ MODELS: list[type[BaseModel]] = [
     schemas.Flow,
     schemas.FlowSummary,
     schemas.FlowVersionSummary,
+    schemas.ValidationResult,
+    schemas.RunEvent,
 ]
 
 

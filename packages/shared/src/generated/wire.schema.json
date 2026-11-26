@@ -266,6 +266,18 @@
           ],
           "default": null,
           "description": "Set for container nodes"
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "None uses the type's defaults"
         }
       },
       "required": [
@@ -274,7 +286,8 @@
         "position",
         "config",
         "parentId",
-        "size"
+        "size",
+        "settings"
       ],
       "title": "FlowNode",
       "type": "object"
@@ -412,6 +425,43 @@
       "type": "object"
     },
     "JsonValue": {},
+    "NodeSettings": {
+      "additionalProperties": false,
+      "description": "How the engine runs a node. Not part of the node's own config.",
+      "properties": {
+        "maxAttempts": {
+          "default": 1,
+          "description": "Tries for transient errors",
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Maxattempts",
+          "type": "integer"
+        },
+        "backoffSeconds": {
+          "default": 1.0,
+          "description": "First retry delay; doubles each retry",
+          "maximum": 60,
+          "minimum": 0,
+          "title": "Backoffseconds",
+          "type": "number"
+        },
+        "timeoutSeconds": {
+          "default": 60,
+          "description": "Per attempt",
+          "exclusiveMinimum": 0,
+          "maximum": 600,
+          "title": "Timeoutseconds",
+          "type": "number"
+        }
+      },
+      "required": [
+        "maxAttempts",
+        "backoffSeconds",
+        "timeoutSeconds"
+      ],
+      "title": "NodeSettings",
+      "type": "object"
+    },
     "NodeType": {
       "additionalProperties": false,
       "properties": {
@@ -492,6 +542,14 @@
           "default": {},
           "title": "Defaultconfig",
           "type": "object"
+        },
+        "defaultSettings": {
+          "$ref": "#/$defs/NodeSettings",
+          "default": {
+            "maxAttempts": 1,
+            "backoffSeconds": 1.0,
+            "timeoutSeconds": 60.0
+          }
         }
       },
       "required": [
@@ -505,7 +563,8 @@
         "dynamicInputsFrom",
         "container",
         "configSchema",
-        "defaultConfig"
+        "defaultConfig",
+        "defaultSettings"
       ],
       "title": "NodeType",
       "type": "object"
@@ -583,6 +642,87 @@
       "title": "Position",
       "type": "object"
     },
+    "RunEvent": {
+      "additionalProperties": false,
+      "description": "One step of a run. Streamed to the browser and stored, so a run can be replayed.",
+      "properties": {
+        "runId": {
+          "title": "Runid",
+          "type": "string"
+        },
+        "seq": {
+          "description": "Increases by one per event within a run",
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ts": {
+          "description": "Unix time in seconds",
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "enum": [
+            "run_started",
+            "node_queued",
+            "node_started",
+            "node_token",
+            "node_log",
+            "node_retrying",
+            "node_succeeded",
+            "node_failed",
+            "node_skipped",
+            "node_cancelled",
+            "edge_data",
+            "run_finished"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "nodeId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nodeid"
+        },
+        "edgeId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Edgeid"
+        },
+        "payload": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "default": {},
+          "title": "Payload",
+          "type": "object"
+        }
+      },
+      "required": [
+        "runId",
+        "seq",
+        "ts",
+        "type",
+        "nodeId",
+        "edgeId",
+        "payload"
+      ],
+      "title": "RunEvent",
+      "type": "object"
+    },
     "Size": {
       "additionalProperties": false,
       "properties": {
@@ -604,6 +744,69 @@
         "height"
       ],
       "title": "Size",
+      "type": "object"
+    },
+    "ValidationIssue": {
+      "additionalProperties": false,
+      "description": "Something that stops a flow from running, pinned to a node or edge when possible.",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "nodeId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nodeid"
+        },
+        "edgeId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Edgeid"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "nodeId",
+        "edgeId"
+      ],
+      "title": "ValidationIssue",
+      "type": "object"
+    },
+    "ValidationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/ValidationIssue"
+          },
+          "title": "Issues",
+          "type": "array"
+        }
+      },
+      "required": [
+        "issues"
+      ],
+      "title": "ValidationResult",
       "type": "object"
     },
     "Viewport": {

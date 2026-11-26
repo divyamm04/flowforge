@@ -51,6 +51,16 @@ class Port(Wire):
     )
 
 
+class NodeSettings(Wire):
+    """How the engine runs a node. Not part of the node's own config."""
+
+    max_attempts: int = Field(default=1, ge=1, le=5, description="Tries for transient errors")
+    backoff_seconds: float = Field(
+        default=1.0, ge=0, le=60, description="First retry delay; doubles each retry"
+    )
+    timeout_seconds: float = Field(default=60, gt=0, le=600, description="Per attempt")
+
+
 class NodeType(Wire):
     type: str
     category: Category
@@ -66,6 +76,7 @@ class NodeType(Wire):
     container: bool = Field(default=False, description="Node holds a nested subgraph")
     config_schema: dict[str, Any] = {}
     default_config: dict[str, JsonValue] = {}
+    default_settings: NodeSettings = NodeSettings()
 
 
 class Position(Wire):
@@ -91,6 +102,7 @@ class FlowNode(Wire):
     config: dict[str, JsonValue] = {}
     parent_id: str | None = Field(default=None, description="A frame or a container node")
     size: Size | None = Field(default=None, description="Set for container nodes")
+    settings: NodeSettings | None = Field(default=None, description="None uses the type's defaults")
 
 
 class FlowFrame(Wire):
@@ -166,6 +178,47 @@ class FlowSummary(Wire):
     description: str
     version: int
     updated_at: UtcDatetime
+
+
+class ValidationIssue(Wire):
+    """Something that stops a flow from running, pinned to a node or edge when possible."""
+
+    code: str
+    message: str
+    node_id: str | None = None
+    edge_id: str | None = None
+
+
+class ValidationResult(Wire):
+    issues: list[ValidationIssue]
+
+
+EventType = Literal[
+    "run_started",
+    "node_queued",
+    "node_started",
+    "node_token",
+    "node_log",
+    "node_retrying",
+    "node_succeeded",
+    "node_failed",
+    "node_skipped",
+    "node_cancelled",
+    "edge_data",
+    "run_finished",
+]
+
+
+class RunEvent(Wire):
+    """One step of a run. Streamed to the browser and stored, so a run can be replayed."""
+
+    run_id: str
+    seq: int = Field(description="Increases by one per event within a run")
+    ts: float = Field(description="Unix time in seconds")
+    type: EventType
+    node_id: str | None = None
+    edge_id: str | None = None
+    payload: dict[str, JsonValue] = {}
 
 
 class FlowVersionSummary(Wire):

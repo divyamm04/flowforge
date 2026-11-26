@@ -17,7 +17,7 @@ async def test_round_trip(client: AsyncClient) -> None:
     flow = await create(client, nodes=[NODE])
     loaded = (await client.get(f"/api/flows/{flow['id']}")).json()
     assert loaded == flow
-    assert loaded["nodes"] == [{**NODE, "parentId": None, "size": None}]
+    assert loaded["nodes"] == [{**NODE, "parentId": None, "size": None, "settings": None}]
     assert loaded["createdAt"].endswith("Z")
 
 

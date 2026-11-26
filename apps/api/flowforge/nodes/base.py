@@ -8,7 +8,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
-from flowforge.schemas import Category, DataType, NodeType, Port
+from flowforge.schemas import Category, DataType, NodeSettings, NodeType, Port
 
 VARIABLE_PATTERN = r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}"
 _VARIABLE_RE = re.compile(VARIABLE_PATTERN)
@@ -34,6 +34,10 @@ ACCEPTS: dict[DataType, list[DataType]] = {
 def _title(name: str, _info: object) -> str:
     """Form label from the Python name: "system_prompt" becomes "System prompt"."""
     return name.replace("_", " ").capitalize()
+
+
+# Filled by define(): node type -> the Pydantic model its config must match.
+CONFIG_MODELS: dict[str, type[BaseModel]] = {}
 
 
 class Config(BaseModel):
@@ -95,7 +99,9 @@ def define(
     outputs: list[Port] | None = None,
     dynamic_inputs_from: str | None = None,
     container: bool = False,
+    settings: NodeSettings | None = None,
 ) -> NodeType:
+    CONFIG_MODELS[type_] = config
     return NodeType(
         type=type_,
         category=category,
@@ -108,6 +114,7 @@ def define(
         container=container,
         config_schema=config.model_json_schema(by_alias=True),
         default_config=config().model_dump(mode="json", by_alias=True),
+        default_settings=settings or NodeSettings(),
     )
 
 

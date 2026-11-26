@@ -6,9 +6,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from flowforge.db import flows as store
 from flowforge.db.models import FlowRow
 from flowforge.db.session import get_session
-from flowforge.schemas import Flow, FlowDocument, FlowSummary, FlowUpdate, FlowVersionSummary
+from flowforge.engine.compile import compile_flow
+from flowforge.nodes.registry import default_registry
+from flowforge.schemas import (
+    Flow,
+    FlowDocument,
+    FlowSummary,
+    FlowUpdate,
+    FlowVersionSummary,
+    ValidationResult,
+)
 
 router = APIRouter(prefix="/flows", tags=["flows"])
+REGISTRY = default_registry()
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
@@ -27,6 +37,12 @@ async def list_flows(session: Session) -> list[FlowSummary]:
 @router.post("", status_code=201)
 async def create_flow(doc: FlowDocument, session: Session) -> Flow:
     return Flow.model_validate(await store.create(session, doc))
+
+
+@router.post("/validate")
+async def validate_flow(doc: FlowDocument) -> ValidationResult:
+    """Checks a flow, saved or not, and lists what would stop it from running."""
+    return ValidationResult(issues=compile_flow(doc, REGISTRY).issues)
 
 
 @router.get("/{flow_id}")
