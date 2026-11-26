@@ -1,14 +1,23 @@
-'use client';
+"use client";
 
-import { animate, cubicBezier, useInView } from 'motion/react';
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { animate, cubicBezier, useInView } from "motion/react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 
-type Easing = 'easeOut' | 'linear' | 'expo' | 'spring';
+type Easing = "easeOut" | "linear" | "expo" | "spring";
 
 interface CountUpProps {
   to: number;
   from?: number;
-  direction?: 'up' | 'down';
+  direction?: "up" | "down";
   delay?: number;
   duration?: number;
   className?: string;
@@ -17,11 +26,11 @@ interface CountUpProps {
   separator?: string;
   prefix?: string;
   suffix?: string;
-  mode?: 'count' | 'roll';
+  mode?: "count" | "roll";
   easing?: Easing;
   decimals?: number;
-  format?: 'standard' | 'compact';
-  trigger?: 'view' | 'load';
+  format?: "standard" | "compact";
+  trigger?: "view" | "load";
   replayOnHover?: boolean;
   onStart?: () => void;
   onEnd?: () => void;
@@ -51,7 +60,7 @@ type Live = {
   onStart?: () => void;
   onEnd?: () => void;
   model: Roll | null;
-  mode: 'count' | 'roll';
+  mode: "count" | "roll";
   easing: Easing;
   duration: number;
   delay: number;
@@ -60,12 +69,12 @@ type Live = {
 const CELL = 1.2;
 const STAGGER = 0.07;
 const UNITS: [number, string][] = [
-  [1e12, 'T'],
-  [1e9, 'B'],
-  [1e6, 'M'],
-  [1e3, 'K']
+  [1e12, "T"],
+  [1e9, "B"],
+  [1e6, "M"],
+  [1e3, "K"],
 ];
-const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const smooth = (edge0: number, edge1: number, value: number) => {
@@ -80,23 +89,25 @@ const makeSpring = (overshoot: number) => {
   const damped = Math.PI / 0.52;
   const natural = damped / Math.sqrt(1 - zeta * zeta);
   const raw = (t: number) =>
-    1 - Math.exp(-zeta * natural * t) * (Math.cos(damped * t) + ((zeta * natural) / damped) * Math.sin(damped * t));
+    1 -
+    Math.exp(-zeta * natural * t) *
+      (Math.cos(damped * t) + ((zeta * natural) / damped) * Math.sin(damped * t));
   const residual = 1 - raw(1);
   return (t: number) => (t >= 1 ? 1 : raw(t) + residual * t * t * t);
 };
 
 const EASINGS: Record<Easing, (t: number) => number> = {
-  linear: t => t,
+  linear: (t) => t,
   easeOut: cubicBezier(0.33, 1, 0.68, 1),
-  expo: t => (t >= 1 ? 1 : (1 - Math.pow(2, -10 * t)) / (1 - Math.pow(2, -10))),
-  spring: makeSpring(0.06)
+  expo: (t) => (t >= 1 ? 1 : (1 - Math.pow(2, -10 * t)) / (1 - Math.pow(2, -10))),
+  spring: makeSpring(0.06),
 };
 
 const getDecimalPlaces = (num: number): number => {
   const str = num.toString();
 
-  if (str.includes('.')) {
-    const decimals = str.split('.')[1] ?? '';
+  if (str.includes(".")) {
+    const decimals = str.split(".")[1] ?? "";
 
     if (parseInt(decimals) !== 0) {
       return decimals.length;
@@ -107,10 +118,15 @@ const getDecimalPlaces = (num: number): number => {
 };
 
 const unitFor = (value: number): [number, string] =>
-  UNITS.find(([size]) => Math.abs(value) >= size * 0.9995) || [1, ''];
+  UNITS.find(([size]) => Math.abs(value) >= size * 0.9995) || [1, ""];
 
-const scaleFor = (value: number, compact: boolean, decimals: number | undefined, places: number) => {
-  if (!compact) return { size: 1, label: '', digits: places };
+const scaleFor = (
+  value: number,
+  compact: boolean,
+  decimals: number | undefined,
+  places: number,
+) => {
+  if (!compact) return { size: 1, label: "", digits: places };
   const [size, label] = unitFor(value);
   const digits = decimals ?? (label ? (Math.abs(value) / size < 100 ? 1 : 0) : places);
   return { size, label, digits };
@@ -118,11 +134,12 @@ const scaleFor = (value: number, compact: boolean, decimals: number | undefined,
 
 const splitNumber = (value: number, digits: number, size: number) => {
   const fixed = (Math.abs(value) / size).toFixed(digits);
-  const [int = '', frac = ''] = fixed.split('.');
+  const [int = "", frac = ""] = fixed.split(".");
   return { negative: value < 0 && Number(fixed) !== 0, int, frac };
 };
 
-const group = (int: string, separator: string) => (separator ? int.replace(/\B(?=(\d{3})+(?!\d))/g, separator) : int);
+const group = (int: string, separator: string) =>
+  separator ? int.replace(/\B(?=(\d{3})+(?!\d))/g, separator) : int;
 
 const buildRoll = (
   a: number,
@@ -132,8 +149,8 @@ const buildRoll = (
     compact,
     decimals,
     places,
-    separator
-  }: { compact: boolean; decimals: number | undefined; places: number; separator: string }
+    separator,
+  }: { compact: boolean; decimals: number | undefined; places: number; separator: string },
 ): Roll => {
   const { size, label, digits } = scaleFor(b, compact, decimals, places);
   const pa = splitNumber(a, digits, size);
@@ -141,14 +158,15 @@ const buildRoll = (
   const length = Math.max(pa.int.length, pb.int.length);
   const slots: Slot[] = [];
   const columns: Column[] = [];
-  if (pa.negative || pb.negative) slots.push({ char: '-', enter: !pa.negative, leave: !pb.negative });
+  if (pa.negative || pb.negative)
+    slots.push({ char: "-", enter: !pa.negative, leave: !pb.negative });
   const digitAt = (parts: { int: string; frac: string }, place: number) => {
     if (place < 0) return Number(parts.frac[-place - 1]);
     const index = parts.int.length - 1 - place;
     return index >= 0 ? Number(parts.int[index]) : null;
   };
   for (let place = length - 1; place >= -digits; place--) {
-    if (place === -1) slots.push({ char: '.' });
+    if (place === -1) slots.push({ char: "." });
     const start = digitAt(pa, place);
     const end = digitAt(pb, place);
     const column: Column = {
@@ -159,11 +177,12 @@ const buildRoll = (
       to: end ?? 0,
       enter: start === null,
       leave: end === null,
-      delta: 0
+      delta: 0,
     };
     slots.push(column);
     columns.push(column);
-    if (separator && place > 0 && place % 3 === 0) slots.push({ char: separator, follow: column.index });
+    if (separator && place > 0 && place % 3 === 0)
+      slots.push({ char: separator, follow: column.index });
   }
   const up = spin || b >= a;
   columns.forEach((column, index) => {
@@ -171,7 +190,10 @@ const buildRoll = (
     const base = up ? mod10(column.to - column.from) : -mod10(column.from - column.to);
     const turns = spin
       ? Math.max(1, 3 - rank)
-      : Math.min(Math.floor(Math.abs(b - a) / (size * 10 ** (column.place + 1))), Math.max(0, 3 - rank));
+      : Math.min(
+          Math.floor(Math.abs(b - a) / (size * 10 ** (column.place + 1))),
+          Math.max(0, 3 - rank),
+        );
     column.delta = base + (up ? 10 : -10) * turns;
   });
   return { slots, columns, label };
@@ -180,52 +202,52 @@ const buildRoll = (
 export default function CountUp({
   to,
   from = 0,
-  direction = 'up',
+  direction = "up",
   delay = 0,
   duration = 2,
-  className = '',
+  className = "",
   style,
   startWhen = true,
-  separator = '',
-  prefix = '',
-  suffix = '',
-  mode = 'count',
-  easing = 'easeOut',
+  separator = "",
+  prefix = "",
+  suffix = "",
+  mode = "count",
+  easing = "easeOut",
   decimals,
-  format = 'standard',
-  trigger = 'view',
+  format = "standard",
+  trigger = "view",
   replayOnHover = false,
   onStart,
-  onEnd
+  onEnd,
 }: CountUpProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
   const slotRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const filterRefs = useRef<(SVGFEGaussianBlurElement | null)[]>([]);
-  const uid = useId().replace(/[^\w-]/g, '');
-  const startValue = direction === 'down' ? to : from;
-  const endValue = direction === 'down' ? from : to;
+  const uid = useId().replace(/[^\w-]/g, "");
+  const startValue = direction === "down" ? to : from;
+  const endValue = direction === "down" ? from : to;
   const valueRef = useRef(startValue);
   const startedRef = useRef(false);
   const runningRef = useRef(false);
   const [play, setPlay] = useState<Play | null>(null);
-  const isInView = useInView(ref, { once: true, margin: '0px' });
-  const active = trigger === 'load' || isInView;
-  const compact = format === 'compact';
+  const isInView = useInView(ref, { once: true, margin: "0px" });
+  const active = trigger === "load" || isInView;
+  const compact = format === "compact";
   const places = decimals ?? Math.max(getDecimalPlaces(from), getDecimalPlaces(to));
 
   const formatValue = useCallback(
     (latest: number) => {
       const { size, label, digits } = scaleFor(latest, compact, decimals, places);
       const parts = splitNumber(latest, digits, size);
-      const body = `${parts.negative ? '-' : ''}${group(parts.int, separator)}${parts.frac ? `.${parts.frac}` : ''}`;
+      const body = `${parts.negative ? "-" : ""}${group(parts.int, separator)}${parts.frac ? `.${parts.frac}` : ""}`;
       return `${prefix}${body}${label}${suffix}`;
     },
-    [compact, decimals, places, separator, prefix, suffix]
+    [compact, decimals, places, separator, prefix, suffix],
   );
 
   const model = useMemo(() => {
-    if (mode !== 'roll') return null;
+    if (mode !== "roll") return null;
     const a = play ? play.from : startValue;
     const b = play ? play.to : endValue;
     return buildRoll(a, b, !!play?.spin, { compact, decimals, places, separator });
@@ -243,13 +265,13 @@ export default function CountUp({
       mode,
       easing,
       duration: Math.max(0, duration),
-      delay
+      delay,
     };
   });
 
   useIsoLayoutEffect(() => {
     if (!startedRef.current) valueRef.current = startValue;
-    if (mode === 'count' && !runningRef.current && textRef.current) {
+    if (mode === "count" && !runningRef.current && textRef.current) {
       textRef.current.textContent = formatValue(valueRef.current);
     }
   }, [mode, startValue, formatValue]);
@@ -257,12 +279,12 @@ export default function CountUp({
   useEffect(() => {
     if (!active || !startWhen) return;
     startedRef.current = true;
-    setPlay(previous => ({
+    setPlay((previous) => ({
       id: (previous?.id || 0) + 1,
       from: valueRef.current,
       to: endValue,
       spin: false,
-      wait: true
+      wait: true,
     }));
   }, [active, startWhen, endValue]);
 
@@ -274,13 +296,14 @@ export default function CountUp({
     const progress = (t: number) => (total > 0 ? clamp01(t / total) : 1);
     let render: (t: number) => void;
 
-    if (live.mode === 'roll' && live.model && ref.current) {
+    if (live.mode === "roll" && live.model && ref.current) {
       const { columns: layout, slots } = live.model;
       const fontSize = parseFloat(getComputedStyle(ref.current).fontSize) || 16;
       const cell = CELL * fontSize;
-      const stagger = layout.length > 1 ? Math.min(STAGGER, (total * 0.4) / (layout.length - 1)) : 0;
+      const stagger =
+        layout.length > 1 ? Math.min(STAGGER, (total * 0.4) / (layout.length - 1)) : 0;
       const span = Math.max(0.001, total - stagger * (layout.length - 1));
-      const columns = layout.map(column => {
+      const columns = layout.map((column) => {
         const box = slotRefs.current[column.slot];
         const strip = box?.firstChild as HTMLSpanElement | null;
         return {
@@ -288,29 +311,40 @@ export default function CountUp({
           box,
           strip,
           blur: filterRefs.current[column.index],
-          cells: strip ? Array.from(strip.childNodes, node => node.firstChild) : ([] as (ChildNode | null)[]),
+          cells: strip
+            ? Array.from(strip.childNodes, (node) => node.firstChild)
+            : ([] as (ChildNode | null)[]),
           width: box ? box.scrollWidth : 0,
           ease:
-            live.easing === 'spring'
-              ? makeSpring(Math.min(0.12, Math.max(0.01, 0.35 / Math.max(1, Math.abs(column.delta)))))
+            live.easing === "spring"
+              ? makeSpring(
+                  Math.min(0.12, Math.max(0.01, 0.35 / Math.max(1, Math.abs(column.delta)))),
+                )
               : ease,
           base: Math.floor(column.from),
           sigma: 0,
-          presence: column.enter ? 0 : 1
+          presence: column.enter ? 0 : 1,
         };
       });
       const marks = slots
         .map((slot, index) => ({ ...slot, node: slotRefs.current[index] }))
         .filter(
           (slot): slot is Mark & { node: HTMLSpanElement } =>
-            'char' in slot && !!slot.node && (!!slot.enter || !!slot.leave || slot.follow !== undefined)
+            "char" in slot &&
+            !!slot.node &&
+            (!!slot.enter || !!slot.leave || slot.follow !== undefined),
         )
-        .map(slot => ({ ...slot, width: slot.node.scrollWidth }));
+        .map((slot) => ({ ...slot, width: slot.node.scrollWidth }));
 
-      const fade = (node: HTMLSpanElement | null | undefined, width: number, presence: number, settled: boolean) => {
+      const fade = (
+        node: HTMLSpanElement | null | undefined,
+        width: number,
+        presence: number,
+        settled: boolean,
+      ) => {
         if (!node) return;
-        node.style.width = settled ? '' : `${(presence * width).toFixed(2)}px`;
-        node.style.opacity = settled ? '' : presence.toFixed(3);
+        node.style.width = settled ? "" : `${(presence * width).toFixed(2)}px`;
+        node.style.opacity = settled ? "" : presence.toFixed(3);
       };
 
       render = (t: number) => {
@@ -330,15 +364,19 @@ export default function CountUp({
           const u0 = Math.max(0, u - 0.004);
           const u1 = Math.min(1, u + 0.004);
           const speed =
-            u1 > u0 ? (Math.abs(column.delta) * Math.abs(column.ease(u1) - column.ease(u0))) / (u1 - u0) / span : 0;
+            u1 > u0
+              ? (Math.abs(column.delta) * Math.abs(column.ease(u1) - column.ease(u0))) /
+                (u1 - u0) /
+                span
+              : 0;
           const sigma = u > 0 && u < 1 ? Math.min(cell * 0.05, (speed * cell) / 600) : 0;
           if (Math.abs(sigma - column.sigma) > 0.05 || (sigma === 0 && column.sigma !== 0)) {
             column.sigma = sigma;
             if (sigma > 0.2 && column.blur) {
-              column.blur.setAttribute('stdDeviation', `0 ${sigma.toFixed(2)}`);
+              column.blur.setAttribute("stdDeviation", `0 ${sigma.toFixed(2)}`);
               column.strip.style.filter = `url(#${uid}-${index})`;
             } else {
-              column.strip.style.filter = '';
+              column.strip.style.filter = "";
             }
           }
 
@@ -349,7 +387,7 @@ export default function CountUp({
         });
 
         const overall = progress(t);
-        marks.forEach(mark => {
+        marks.forEach((mark) => {
           if (mark.follow !== undefined) {
             const column = columns[mark.follow];
             if (column && (column.enter || column.leave))
@@ -366,12 +404,13 @@ export default function CountUp({
       render = (t: number) => {
         const value = play.from + (play.to - play.from) * ease(progress(t));
         valueRef.current = value;
-        if (textRef.current) textRef.current.textContent = latestRef.current?.formatValue(value) ?? '';
+        if (textRef.current)
+          textRef.current.textContent = latestRef.current?.formatValue(value) ?? "";
       };
     }
 
     runningRef.current = true;
-    if (typeof live.onStart === 'function') live.onStart();
+    if (typeof live.onStart === "function") live.onStart();
 
     const finish = () => {
       render(Infinity);
@@ -380,7 +419,7 @@ export default function CountUp({
       latestRef.current?.onEnd?.();
     };
 
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       finish();
       return undefined;
     }
@@ -388,9 +427,9 @@ export default function CountUp({
     const controls = animate(0, total, {
       duration: total,
       delay: play.wait ? live.delay : 0,
-      ease: 'linear',
+      ease: "linear",
       onUpdate: render,
-      onComplete: finish
+      onComplete: finish,
     });
 
     return () => {
@@ -401,10 +440,10 @@ export default function CountUp({
 
   const replay = () => {
     if (!replayOnHover || runningRef.current || !startedRef.current) return;
-    setPlay(previous =>
-      mode === 'roll'
+    setPlay((previous) =>
+      mode === "roll"
         ? { id: (previous?.id || 0) + 1, from: valueRef.current, to: valueRef.current, spin: true }
-        : { id: (previous?.id || 0) + 1, from: startValue, to: endValue, spin: false }
+        : { id: (previous?.id || 0) + 1, from: startValue, to: endValue, spin: false },
     );
   };
 
@@ -419,19 +458,23 @@ export default function CountUp({
     >
       {model ? (
         <>
-          <span key={`roll-${play?.id || 0}`} aria-hidden="true" className="inline-flex whitespace-pre select-none">
+          <span
+            key={`roll-${play?.id || 0}`}
+            aria-hidden="true"
+            className="inline-flex whitespace-pre select-none"
+          >
             {prefix && <span className="inline-block h-[1.2em] leading-[1.2em]">{prefix}</span>}
             {model.slots.map((slot, index) => {
               const hidden =
-                'char' in slot
+                "char" in slot
                   ? slot.enter || (slot.follow !== undefined && model.columns[slot.follow]?.enter)
                   : slot.enter;
               const collapsed = hidden ? { width: 0, opacity: 0 } : null;
-              if ('char' in slot) {
+              if ("char" in slot) {
                 return (
                   <span
                     key={index}
-                    ref={node => {
+                    ref={(node) => {
                       slotRefs.current[index] = node;
                     }}
                     className="inline-block h-[1.2em] leading-[1.2em] overflow-hidden"
@@ -444,14 +487,14 @@ export default function CountUp({
               return (
                 <span
                   key={index}
-                  ref={node => {
+                  ref={(node) => {
                     slotRefs.current[index] = node;
                   }}
                   className="relative inline-block h-[1.2em] leading-[1.2em] overflow-hidden"
                   style={collapsed ?? undefined}
                 >
                   <span className="flex flex-col" style={{ transform: `translateY(${-CELL}em)` }}>
-                    {[-1, 0, 1, 2].map(offset => (
+                    {[-1, 0, 1, 2].map((offset) => (
                       <span key={offset} className="h-[1.2em]">
                         {mod10(slot.from + offset)}
                       </span>
@@ -460,13 +503,15 @@ export default function CountUp({
                 </span>
               );
             })}
-            {model.label && <span className="inline-block h-[1.2em] leading-[1.2em]">{model.label}</span>}
+            {model.label && (
+              <span className="inline-block h-[1.2em] leading-[1.2em]">{model.label}</span>
+            )}
             {suffix && <span className="inline-block h-[1.2em] leading-[1.2em]">{suffix}</span>}
           </span>
           <span className="sr-only">{finalText}</span>
           <svg aria-hidden="true" width="0" height="0" className="absolute">
             <defs>
-              {model.columns.map(column => (
+              {model.columns.map((column) => (
                 <filter
                   key={column.index}
                   id={`${uid}-${column.index}`}
@@ -477,7 +522,7 @@ export default function CountUp({
                   colorInterpolationFilters="sRGB"
                 >
                   <feGaussianBlur
-                    ref={node => {
+                    ref={(node) => {
                       filterRefs.current[column.index] = node;
                     }}
                     stdDeviation="0 0"

@@ -59,6 +59,7 @@ export const flowFixture = (extra: Partial<Flow> = {}): Flow => ({
       config: { text: "hi" },
       parentId: null,
       size: null,
+      settings: null,
     },
     {
       id: "b",
@@ -67,6 +68,7 @@ export const flowFixture = (extra: Partial<Flow> = {}): Flow => ({
       config: {},
       parentId: null,
       size: null,
+      settings: null,
     },
   ],
   edges: [{ id: "e", source: "a", sourcePort: "text", target: "b", targetPort: "text" }],

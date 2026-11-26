@@ -105,3 +105,22 @@ gradient fails to compile there. three is pinned to 0.186 until ShaderGradient u
 liquid-glass-js refracts a single html2canvas snapshot of the page. That re-renders the whole DOM,
 breaks on WebGL canvases and freezes anything that moves. The adapted component copies the strip of
 the hero canvas under the nav each frame and refracts that, and is plain frosted glass elsewhere.
+
+## The engine is a library, not a service
+
+The engine takes its node registry, providers, clock, sleep function and event sink as arguments.
+Tests run real flows in milliseconds with fake backoff sleeps, the CLI runs flows from the
+terminal, and in 2b the worker wraps it with Redis and Postgres without changing it. See
+`docs/engine.md`.
+
+## Transient and permanent errors are different exceptions
+
+Implementations raise `TransientError` for things worth retrying and `NodeError` for things that
+are not. The engine retries only the first kind (and timeouts), so a bad prompt fails once instead
+of three times with growing delays.
+
+## Run settings are separate from node config
+
+Retries, backoff and timeout live in `settings` on each node, with defaults per node type (LLM and
+network nodes retry 3 times). They apply to every node the same way, so they stay out of each
+node's own config model.

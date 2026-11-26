@@ -1,7 +1,12 @@
-import { getNodeType, type Flow, type FlowUpdate } from "@flowforge/shared";
+import { getNodeType, type Flow, type FlowUpdate, type NodeSettings } from "@flowforge/shared";
 import type { Edge, Node, Viewport } from "@xyflow/react";
 
-export type FlowNodeData = { nodeType: string; config: Record<string, unknown> };
+export type FlowNodeData = {
+  nodeType: string;
+  config: Record<string, unknown>;
+  /** Retries and timeout; absent means the node type's defaults. */
+  settings?: NodeSettings | null;
+};
 export type FrameData = { label: string };
 export type FlowCanvasNode = Node<FlowNodeData, "flow">;
 export type FrameNode = Node<FrameData, "frame">;
@@ -33,7 +38,7 @@ export function fromFlow(flow: Flow): EditorDocument {
     id: n.id,
     type: "flow",
     position: n.position,
-    data: { nodeType: n.type, config: n.config },
+    data: { nodeType: n.type, config: n.config, ...(n.settings ? { settings: n.settings } : {}) },
     ...(n.parentId ? { parentId: n.parentId } : {}),
     ...(n.size ? { width: n.size.width, height: n.size.height } : {}),
   }));
@@ -67,6 +72,7 @@ export function toUpdate(doc: EditorDocument, viewport: Viewport, checkpoint = f
       position: n.position,
       config: n.data.config,
       parentId: n.parentId ?? null,
+      settings: n.data.settings ?? null,
       size:
         n.width !== undefined && n.height !== undefined
           ? { width: n.width, height: n.height }

@@ -13,7 +13,8 @@
     "typecheck": "pnpm --filter web typecheck && node scripts/py.mjs -m mypy",
     "test": "pnpm --filter web test && node scripts/py.mjs -m pytest -q",
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "try-flow": "node scripts/py.mjs -m flowforge.try_flow"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",

@@ -5,7 +5,12 @@ import { isDirty, useEditor } from "./editor";
 
 const flow = flowFixture({
   frames: [
-    { id: "g", label: "Inputs", position: { x: -50, y: -50 }, size: { width: 400, height: 300 } },
+    {
+      id: "g",
+      label: "Inputs",
+      position: { x: -50, y: -50 },
+      size: { width: 400, height: 300 },
+    },
   ],
   nodes: [
     {
@@ -15,6 +20,7 @@ const flow = flowFixture({
       config: { text: "hi" },
       parentId: "g",
       size: null,
+      settings: null,
     },
     {
       id: "b",
@@ -23,6 +29,7 @@ const flow = flowFixture({
       config: {},
       parentId: null,
       size: null,
+      settings: null,
     },
     {
       id: "loop",
@@ -31,6 +38,7 @@ const flow = flowFixture({
       config: { concurrency: 3 },
       parentId: null,
       size: { width: 500, height: 300 },
+      settings: null,
     },
   ],
 });
