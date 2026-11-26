@@ -1,3 +1,4 @@
+import os
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -12,8 +13,13 @@ from flowforge.main import app
 
 @pytest.fixture
 async def client(tmp_path: Path) -> AsyncIterator[AsyncClient]:
-    engine = make_engine(f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}")
+    # CI also runs the suite against Postgres by setting this variable.
+    url = os.environ.get("FLOWFORGE_TEST_DATABASE_URL") or (
+        f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}"
+    )
+    engine = make_engine(url)
     async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.drop_all)
         await connection.run_sync(Base.metadata.create_all)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
 
