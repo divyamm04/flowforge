@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { BrandMark } from "@/components/brand-mark";
+import { ThemeToggle } from "@/components/theme";
 import { notify } from "@/components/toasts";
 import { api } from "@/lib/api";
 
@@ -25,6 +27,12 @@ export function FlowList() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-12">
+      <nav aria-label="Main" className="mb-10 flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-2 font-semibold">
+          <BrandMark size={22} className="text-accent" /> FlowForge
+        </Link>
+        <ThemeToggle className="rounded-md p-2 text-muted hover:bg-raised hover:text-text" />
+      </nav>
       <header className="mb-8 flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">Your flows</h1>
         <button

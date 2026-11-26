@@ -1,5 +1,5 @@
-import { FlowList } from "@/features/flows/flow-list";
+import { Landing } from "@/features/landing/landing";
 
 export default function Home() {
-  return <FlowList />;
+  return <Landing />;
 }
