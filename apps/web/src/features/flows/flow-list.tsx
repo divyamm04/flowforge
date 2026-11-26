@@ -26,7 +26,7 @@ export function FlowList() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-12">
       <header className="mb-8 flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">FlowForge</h1>
+        <h1 className="text-2xl font-semibold">Your flows</h1>
         <button
           onClick={() => create.mutate()}
           disabled={create.isPending}

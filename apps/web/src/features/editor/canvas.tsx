@@ -12,17 +12,18 @@ import {
   type Viewport,
 } from "@xyflow/react";
 import { useCallback, type DragEvent } from "react";
+import { useTheme } from "@/components/theme";
 import { notify } from "@/components/toasts";
 import { categoryColor } from "@/features/nodes/appearance";
 import { FlowNodeView } from "@/features/nodes/flow-node";
+import { FrameView } from "@/features/nodes/frame-node";
 import type { EditorNode } from "@/stores/document";
 import { useEditor } from "@/stores/editor";
 import { checkConnection, type ProposedConnection } from "./connections";
 import { DRAG_MIME } from "./node-library";
 import { playPortEffect } from "./port-effects";
 
-const nodeTypes = { flow: FlowNodeView };
-const DELETE_KEYS = ["Backspace", "Delete"];
+const nodeTypes = { flow: FlowNodeView, frame: FrameView };
 
 const isValidConnection = (c: ProposedConnection) => {
   const { nodes, edges } = useEditor.getState();
@@ -30,6 +31,7 @@ const isValidConnection = (c: ProposedConnection) => {
 };
 
 const miniMapColor = (node: EditorNode) => {
+  if (node.type === "frame") return "transparent";
   const type = getNodeType(node.data.nodeType);
   return type ? categoryColor(type.category) : "var(--muted)";
 };
@@ -57,23 +59,32 @@ const explainRejection: OnConnectEnd = (_event, { isValid, fromHandle, toHandle 
   notify(check.reason);
 };
 
+function reportDrop(removed: number) {
+  if (removed > 0)
+    notify(
+      `Removed ${removed} connection${removed === 1 ? "" : "s"} that crossed a loop boundary. Undo to restore.`,
+    );
+}
+
 export function Canvas({ initialViewport }: { initialViewport: Viewport }) {
   const { screenToFlowPosition } = useReactFlow();
+  const theme = useTheme();
   const nodes = useEditor((s) => s.nodes);
   const edges = useEditor((s) => s.edges);
   const onNodesChange = useEditor((s) => s.onNodesChange);
   const onEdgesChange = useEditor((s) => s.onEdgesChange);
   const connect = useEditor((s) => s.connect);
-  const addNode = useEditor((s) => s.addNode);
 
   const onDrop = useCallback(
     (event: DragEvent) => {
       const type = event.dataTransfer.getData(DRAG_MIME);
       if (!type) return;
       event.preventDefault();
-      addNode(type, screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+      const { addNode, dropNodes } = useEditor.getState();
+      const id = addNode(type, screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+      if (id) reportDrop(dropNodes([id]));
     },
-    [addNode, screenToFlowPosition],
+    [screenToFlowPosition],
   );
 
   return (
@@ -95,20 +106,25 @@ export function Canvas({ initialViewport }: { initialViewport: Viewport }) {
           if (connect(c)) playPortEffect("pop", c.target, c.targetHandle, "target");
         }}
         onConnectEnd={explainRejection}
+        onNodeDragStop={(_event, _node, dragged) =>
+          reportDrop(useEditor.getState().dropNodes(dragged.map((n) => n.id)))
+        }
         isValidConnection={isValidConnection}
         defaultViewport={initialViewport}
-        deleteKeyCode={DELETE_KEYS}
+        deleteKeyCode={null}
+        selectionKeyCode="Shift"
+        multiSelectionKeyCode={["Control", "Meta"]}
         minZoom={0.1}
         maxZoom={2}
-        colorMode="dark"
+        colorMode={theme}
       >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
         <Controls />
         <MiniMap nodeColor={miniMapColor} pannable zoomable />
       </ReactFlow>
       {nodes.length === 0 && (
-        <p className="pointer-events-none absolute inset-x-0 top-1/2 text-center text-muted">
-          Drag a node here, or click one in the library to add it.
+        <p className="pointer-events-none absolute inset-x-0 top-1/2 px-4 text-center text-muted">
+          Drag a node here, click one in the library, or press Ctrl+K.
         </p>
       )}
     </div>

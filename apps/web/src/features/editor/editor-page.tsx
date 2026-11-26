@@ -1,76 +1,81 @@
 "use client";
 
 import type { Flow } from "@flowforge/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
+import {
+  Copy,
+  Frame,
+  Keyboard,
+  LayoutDashboard,
+  Maximize,
+  Redo2,
+  Save,
+  SunMoon,
+  Ungroup,
+  Undo2,
+  List,
+} from "lucide-react";
 import Link from "next/link";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { toggleTheme } from "@/components/theme";
 import { notify } from "@/components/toasts";
 import { ApiError, api } from "@/lib/api";
-import { toUpdate } from "@/stores/document";
-import { useEditor } from "@/stores/editor";
+import { isDirty, useEditor } from "@/stores/editor";
+import { useRouter } from "next/navigation";
 import { Canvas } from "./canvas";
+import { CommandPalette, type PaletteAction } from "./command-palette";
 import { NodeLibrary } from "./node-library";
+import { FlowSaver } from "./saver";
+import { SettingsPanel } from "./settings-panel";
+import { ShortcutsDialog } from "./shortcuts";
 import { Toolbar } from "./toolbar";
+import { useAutoLayout } from "./use-auto-layout";
+import { duplicateSelection, groupSelection, ungroupSelection, useEditorKeys } from "./use-editor-keys";
 
 function Editor({ flow }: { flow: Flow }) {
   const client = useQueryClient();
-  const { getViewport, screenToFlowPosition } = useReactFlow();
-  const addNode = useEditor((s) => s.addNode);
+  const router = useRouter();
+  const { getViewport, screenToFlowPosition, fitView } = useReactFlow();
+  const autoLayout = useAutoLayout();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const shortcutsRef = useRef<HTMLDialogElement>(null);
 
-  const save = useMutation({
-    mutationFn: async () => {
-      const state = useEditor.getState();
-      const saved = await api.saveFlow(flow.id, toUpdate(state, getViewport()));
-      return { saved, revision: state.revision };
-    },
-    onSuccess: ({ saved, revision }) => {
-      // Ignore a save that finishes after the user moved on to another flow.
-      if (useEditor.getState().flowId === flow.id)
-        useEditor.getState().markSaved(saved.version, revision);
-      void client.invalidateQueries({ queryKey: ["flows"] });
-    },
-    onError: (e) =>
-      notify(
-        e instanceof ApiError && e.status === 409
-          ? "Not saved. This flow was changed in another tab, so reload to get the latest."
-          : `Not saved. ${e.message}`,
-        "error",
+  const [saver] = useState(
+    () =>
+      new FlowSaver(
+        flow.id,
+        (update) => api.saveFlow(flow.id, update),
+        getViewport,
+        (checkpoint) => {
+          if (checkpoint) notify("Checkpoint saved");
+          void client.invalidateQueries({ queryKey: ["flows"] });
+        },
       ),
-  });
-
-  const saveNow = () => {
-    const { revision, savedRevision, name } = useEditor.getState();
-    if (!save.isPending && revision !== savedRevision && name.trim()) save.mutate();
-  };
-
-  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
-      event.preventDefault();
-      saveNow();
-    }
-  });
+  );
+  const status = useSyncExternalStore(saver.subscribe, saver.getStatus, saver.getStatus);
 
   useEffect(() => {
-    const keydown = (event: KeyboardEvent) => onKeyDown(event);
+    const unsubscribe = useEditor.subscribe((s, prev) => {
+      if (s.revision !== prev.revision && isDirty(s)) saver.schedule();
+    });
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      const { revision, savedRevision } = useEditor.getState();
-      if (revision !== savedRevision) event.preventDefault();
+      if (isDirty(useEditor.getState()) || saver.busy) event.preventDefault();
     };
-    window.addEventListener("keydown", keydown);
     window.addEventListener("beforeunload", beforeUnload);
     return () => {
-      window.removeEventListener("keydown", keydown);
+      unsubscribe();
       window.removeEventListener("beforeunload", beforeUnload);
+      saver.dispose();
     };
-  }, []);
+  }, [saver]);
 
   const addAtCenter = (type: string) => {
     const rect = document.querySelector(".react-flow")?.getBoundingClientRect();
     if (!rect) return;
     // Cascade, so nodes added one after another do not hide each other.
     const offset = (useEditor.getState().nodes.length % 8) * 32;
-    addNode(
+    useEditor.getState().addNode(
       type,
       screenToFlowPosition({
         x: rect.x + rect.width / 2 - 120 + offset,
@@ -79,13 +84,49 @@ function Editor({ flow }: { flow: Flow }) {
     );
   };
 
+  const save = () => void saver.save(true);
+  const layout = () => void autoLayout();
+  const openShortcuts = () => shortcutsRef.current?.showModal();
+  useEditorKeys({ save, layout, openPalette: () => setPaletteOpen(true), openShortcuts });
+
+  const actions = useMemo<PaletteAction[]>(
+    () => [
+      { id: "save", label: "Save a checkpoint", icon: Save, shortcut: "Ctrl+S", run: () => void saver.save(true) },
+      { id: "undo", label: "Undo", icon: Undo2, shortcut: "Ctrl+Z", run: () => useEditor.getState().undo() },
+      { id: "redo", label: "Redo", icon: Redo2, shortcut: "Ctrl+Shift+Z", run: () => useEditor.getState().redo() },
+      { id: "layout", label: "Auto-layout", icon: LayoutDashboard, shortcut: "Shift+L", run: () => void autoLayout() },
+      { id: "fit", label: "Fit the flow to the screen", icon: Maximize, run: () => void fitView({ padding: 0.15, duration: 300 }) },
+      { id: "duplicate", label: "Duplicate selection", icon: Copy, shortcut: "Ctrl+D", run: duplicateSelection },
+      { id: "group", label: "Group selection in a frame", icon: Frame, shortcut: "Ctrl+G", run: groupSelection },
+      { id: "ungroup", label: "Remove selected frame", icon: Ungroup, shortcut: "Ctrl+Shift+G", run: ungroupSelection },
+      { id: "theme", label: "Toggle light and dark theme", icon: SunMoon, run: toggleTheme },
+      { id: "shortcuts", label: "Keyboard shortcuts", icon: Keyboard, shortcut: "?", run: () => shortcutsRef.current?.showModal() },
+      { id: "flows", label: "Go to all flows", icon: List, run: () => router.push("/flows") },
+    ],
+    [saver, autoLayout, fitView, router],
+  );
+
   return (
     <div className="flex h-dvh flex-col">
-      <Toolbar saving={save.isPending} onSave={saveNow} />
+      <Toolbar
+        status={status}
+        onSave={save}
+        onLayout={layout}
+        onPalette={() => setPaletteOpen(true)}
+        onShortcuts={openShortcuts}
+      />
       <div className="flex min-h-0 flex-1">
         <NodeLibrary onAdd={addAtCenter} />
         <Canvas initialViewport={flow.viewport} />
+        <SettingsPanel />
       </div>
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        actions={actions}
+        onAddNode={addAtCenter}
+      />
+      <ShortcutsDialog ref={shortcutsRef} />
     </div>
   );
 }
@@ -113,7 +154,7 @@ export function EditorPage({ flowId }: { flowId: string }) {
   });
   if (flow.data) return <Loaded flow={flow.data} />;
   return (
-    <main className="grid h-dvh place-items-center text-muted">
+    <main className="grid h-dvh place-items-center px-4 text-muted">
       {flow.isError ? (
         <div role="alert" className="text-center">
           <p>
@@ -121,7 +162,7 @@ export function EditorPage({ flowId }: { flowId: string }) {
               ? "This flow does not exist. It may have been deleted."
               : "Could not load this flow. Check that the API is running."}
           </p>
-          <Link href="/" className="mt-3 inline-block text-text underline">
+          <Link href="/flows" className="mt-3 inline-block text-text underline">
             Back to all flows
           </Link>
         </div>

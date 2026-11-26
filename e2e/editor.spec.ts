@@ -10,7 +10,7 @@ test("build, validate, save and reload a flow", async ({ page }) => {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));
 
-  await page.goto("/");
+  await page.goto("/flows");
   await page.getByRole("button", { name: "New flow" }).click();
   const name = `E2E ${Date.now()}`;
   await page.getByLabel("Flow name").fill(name);
@@ -73,4 +73,90 @@ test("build, validate, save and reload a flow", async ({ page }) => {
   await page.getByRole("button", { name: `Delete ${name}` }).click();
   await expect(page.getByRole("link", { name })).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("settings, undo, groups, palette, layout and autosave", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  await page.goto("/flows");
+  await page.getByRole("button", { name: "New flow" }).click();
+  const library = page.getByLabel("Node library");
+  const nodes = page.locator(".react-flow__node-flow");
+
+  // Command palette adds a node
+  await page.locator(".react-flow__pane").click();
+  await page.keyboard.press("Control+k");
+  await page.getByPlaceholder("Search actions and nodes").fill("LLM Prompt");
+  await page.keyboard.press("Enter");
+  await expect(nodes).toHaveCount(1);
+
+  // Template variables in the settings panel become ports
+  const panel = page.getByLabel("Node settings");
+  await expect(panel).toBeVisible();
+  await panel.getByLabel("Prompt", { exact: true }).fill("Answer {{question}} using {{context}}");
+  const llm = page.locator(".react-flow__node", { hasText: "LLM Prompt" });
+  await expect(llm.locator('[data-handleid="question"]')).toHaveCount(1);
+  await expect(llm.locator('[data-handleid="context"]')).toHaveCount(1);
+
+  // Number validation
+  await panel.getByLabel("Temperature").fill("5");
+  await expect(panel.getByText("Must be at most 2")).toBeVisible();
+  await panel.getByLabel("Temperature").fill("0.3");
+
+  // Undo and redo
+  await library.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(nodes).toHaveCount(2);
+  await page.locator(".react-flow__pane").click();
+  await page.keyboard.press("Control+z");
+  await expect(nodes).toHaveCount(1);
+  await page.keyboard.press("Control+Shift+z");
+  await expect(nodes).toHaveCount(2);
+
+  // Group everything, then auto-layout
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+g");
+  await expect(page.locator(".react-flow__node-frame")).toHaveCount(1);
+  await page.keyboard.press("Shift+L");
+  await page.waitForTimeout(1200);
+
+  // Duplicate
+  await llm.first().click();
+  await page.keyboard.press("Control+d");
+  await expect(nodes).toHaveCount(3);
+
+  // Autosave, then reload restores everything
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await page.screenshot({ path: "test-results/editor-1b.png" });
+  await page.reload();
+  await expect(nodes).toHaveCount(3);
+  await expect(page.locator(".react-flow__node-frame")).toHaveCount(1);
+  await expect(llm.first().locator('[data-handleid="question"]')).toHaveCount(1);
+
+  // Light theme
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.screenshot({ path: "test-results/editor-light.png" });
+  expect(errors).toEqual([]);
+});
+
+test("loop containers keep their children inside", async ({ page }) => {
+  await page.goto("/flows");
+  await page.getByRole("button", { name: "New flow" }).click();
+  const canvas = page.locator(".react-flow");
+  const library = page.getByLabel("Node library");
+  await library.getByRole("button", { name: "Loop", exact: true }).dragTo(canvas, { targetPosition: { x: 200, y: 120 } });
+  const loop = page.locator(".react-flow__node", { hasText: "Run a subgraph" }).or(page.locator(".react-flow__node", { hasText: "Drop nodes here" }));
+  await expect(loop).toHaveCount(1);
+  const box = (await loop.boundingBox())!;
+  await library
+    .getByRole("button", { name: "LLM Prompt", exact: true })
+    .dragTo(canvas, { targetPosition: { x: box.x - 256 + box.width / 2, y: box.y - 56 + box.height - 70 } });
+  const child = page.locator(".react-flow__node", { hasText: "LLM Prompt" });
+  await expect(child).toHaveCount(1);
+  // The loop's inner "Each item" port connects to the child
+  await loop.locator('.react-flow__handle.source[data-handleid="item"]').dragTo(child.locator('[data-handleid="input"]'));
+  await expect(page.locator(".react-flow__edge")).toHaveCount(1);
+  await page.screenshot({ path: "test-results/loop.png" });
 });

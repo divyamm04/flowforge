@@ -1,69 +1,116 @@
-import type { Flow } from "@flowforge/shared";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flowFixture } from "@/test/fixtures";
 import { toUpdate } from "./document";
-import { useEditor } from "./editor";
+import { isDirty, useEditor } from "./editor";
 
-const viewport = { x: 1, y: 2, zoom: 0.5 };
-const flow: Flow = {
-  id: "f",
-  name: "Demo",
-  description: "",
-  version: 3,
-  createdAt: "2026-01-01T00:00:00Z",
-  updatedAt: "2026-01-01T00:00:00Z",
-  viewport,
+const flow = flowFixture({
+  frames: [{ id: "g", label: "Inputs", position: { x: -50, y: -50 }, size: { width: 400, height: 300 } }],
   nodes: [
-    { id: "a", type: "text_input", position: { x: 0, y: 0 }, config: { text: "hi" } },
-    { id: "b", type: "text_output", position: { x: 9, y: 9 }, config: {} },
+    { id: "a", type: "text_input", position: { x: 0, y: 0 }, config: { text: "hi" }, parentId: "g", size: null },
+    { id: "b", type: "text_output", position: { x: 300, y: 0 }, config: {}, parentId: null, size: null },
+    { id: "loop", type: "loop", position: { x: 0, y: 400 }, config: { concurrency: 3 }, parentId: null, size: { width: 500, height: 300 } },
   ],
-  edges: [{ id: "e", source: "a", sourcePort: "text", target: "b", targetPort: "text" }],
-};
-
-const dirty = () => useEditor.getState().revision !== useEditor.getState().savedRevision;
+});
+const state = () => useEditor.getState();
 
 describe("editor store", () => {
-  beforeEach(() => useEditor.getState().load(flow));
+  beforeEach(() => {
+    vi.useRealTimers();
+    state().load(flow);
+  });
 
-  it("round-trips a flow", () => {
-    expect(toUpdate(useEditor.getState(), viewport)).toEqual({
-      name: "Demo",
-      description: "",
-      expectedVersion: 3,
-      viewport,
-      nodes: flow.nodes,
-      edges: flow.edges,
-    });
+  it("round-trips a flow, with parents before children", () => {
+    expect(state().nodes.map((n) => n.id)).toEqual(["g", "loop", "a", "b"]);
+    const update = toUpdate(state(), flow.viewport, true);
+    expect(update).toMatchObject({ name: "Demo", expectedVersion: 3, checkpoint: true });
+    expect(update.frames).toEqual(flow.frames);
+    expect([...update.nodes].sort((x, y) => x.id.localeCompare(y.id))).toEqual(
+      [...flow.nodes].sort((x, y) => x.id.localeCompare(y.id)),
+    );
+    expect(update.edges).toEqual(flow.edges);
   });
 
   it("treats selection as not an edit, and moving as one", () => {
-    const { onNodesChange } = useEditor.getState();
-    onNodesChange([{ type: "select", id: "a", selected: true }]);
-    expect(dirty()).toBe(false);
-    onNodesChange([{ type: "position", id: "a", position: { x: 5, y: 5 } }]);
-    expect(dirty()).toBe(true);
+    state().onNodesChange([{ type: "select", id: "a", selected: true }]);
+    expect(isDirty(state())).toBe(false);
+    expect(state().past).toHaveLength(0);
+    state().onNodesChange([{ type: "position", id: "a", position: { x: 5, y: 5 } }]);
+    expect(isDirty(state())).toBe(true);
   });
 
   it("stays dirty when an edit lands during a save", () => {
-    useEditor.getState().rename("One");
-    const savingRevision = useEditor.getState().revision;
-    useEditor.getState().rename("Two");
-    useEditor.getState().markSaved(4, savingRevision);
-    expect(dirty()).toBe(true);
-    expect(useEditor.getState().version).toBe(4);
+    state().rename("One");
+    const savingRevision = state().revision;
+    state().rename("Two");
+    state().markSaved(4, savingRevision);
+    expect(isDirty(state())).toBe(true);
+    expect(state().version).toBe(4);
   });
 
   it("gives each new node its own config", () => {
-    const { addNode } = useEditor.getState();
-    addNode("classifier", { x: 0, y: 0 });
-    addNode("classifier", { x: 0, y: 0 });
-    const [first, second] = useEditor.getState().nodes.slice(-2);
-    expect(first!.data.config).toEqual(second!.data.config);
-    expect(first!.data.config.labels).not.toBe(second!.data.config.labels);
+    state().addNode("classifier", { x: 0, y: 0 });
+    state().addNode("classifier", { x: 0, y: 0 });
+    const [first, second] = state().nodes.slice(-2);
+    if (first?.type !== "flow" || second?.type !== "flow") throw new Error("expected flow nodes");
+    expect(first.data.config).toEqual(second.data.config);
+    expect(first.data.config.labels).not.toBe(second.data.config.labels);
   });
 
   it("refuses an invalid connection", () => {
     const c = { source: "a", sourceHandle: "text", target: "b", targetHandle: "text" };
-    expect(useEditor.getState().connect(c)).toBe(false);
-    expect(useEditor.getState().edges).toHaveLength(1);
+    expect(state().connect(c)).toBe(false);
+    expect(state().edges).toHaveLength(1);
+  });
+});
+
+describe("history", () => {
+  beforeEach(() => state().load(flow));
+
+  it("undoes and redoes discrete edits", () => {
+    state().addNode("merge", { x: 0, y: 0 });
+    state().deleteSelection();
+    expect(state().nodes).toHaveLength(4);
+    state().undo();
+    expect(state().nodes).toHaveLength(5);
+    state().undo();
+    expect(state().nodes).toHaveLength(4);
+    state().redo();
+    expect(state().nodes).toHaveLength(5);
+    expect(state().future).toHaveLength(1);
+  });
+
+  it("coalesces a burst of typing into one step", () => {
+    vi.useFakeTimers();
+    for (const text of ["h", "he", "hel", "hello"]) {
+      state().updateConfig("a", "text", text);
+      vi.advanceTimersByTime(200);
+    }
+    vi.advanceTimersByTime(2000);
+    state().updateConfig("a", "text", "hello!");
+    expect(state().past).toHaveLength(2);
+    state().undo();
+    state().undo();
+    const a = state().nodes.find((n) => n.id === "a");
+    expect(a?.type === "flow" && a.data.config.text).toBe("hi");
+    vi.useRealTimers();
+  });
+
+  it("drops edges to a template port when the template changes, and undo restores them", () => {
+    state().addNode("llm", { x: 0, y: 0 });
+    const llm = state().nodes.at(-1)!.id;
+    expect(state().connect({ source: "a", sourceHandle: "text", target: llm, targetHandle: "input" })).toBe(true);
+    state().updateConfig(llm, "prompt", "{{question}}");
+    expect(state().edges.some((e) => e.target === llm)).toBe(false);
+    state().undo();
+    expect(state().edges.some((e) => e.target === llm)).toBe(true);
+  });
+
+  it("moves a node into a loop and removes edges that now cross its boundary", () => {
+    state().onNodesChange([{ type: "position", id: "b", position: { x: 100, y: 500 } }]);
+    expect(state().dropNodes(["b"])).toBe(1);
+    expect(state().nodes.find((n) => n.id === "b")!.parentId).toBe("loop");
+    state().undo();
+    expect(state().nodes.find((n) => n.id === "b")!.parentId).toBeUndefined();
+    expect(state().edges).toHaveLength(1);
   });
 });

@@ -1,22 +1,77 @@
 "use client";
 
-import { ArrowLeft, Save } from "lucide-react";
+import {
+  ArrowLeft,
+  Command as CommandIcon,
+  Keyboard,
+  LayoutDashboard,
+  Redo2,
+  Save,
+  Undo2,
+} from "lucide-react";
 import Link from "next/link";
-import { useEditor } from "@/stores/editor";
+import { ThemeToggle } from "@/components/theme";
+import { isDirty, useEditor } from "@/stores/editor";
+import type { SaveStatus } from "./saver";
 
-export function Toolbar({ saving, onSave }: { saving: boolean; onSave: () => void }) {
+const ICON_BUTTON =
+  "rounded-md p-2 text-muted hover:bg-raised hover:text-text disabled:opacity-40 disabled:hover:bg-transparent";
+
+function StatusText({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
+  const dirty = useEditor(isDirty);
+  if (status === "conflict")
+    return (
+      <span role="alert" className="flex items-center gap-2 text-sm text-danger">
+        Changed in another tab. Saving is paused.
+        <button onClick={() => window.location.reload()} className="underline">
+          Reload
+        </button>
+      </span>
+    );
+  if (status === "error")
+    return (
+      <span role="alert" className="flex items-center gap-2 text-sm text-danger">
+        Not saved. Retrying…
+        <button onClick={onRetry} className="underline">
+          Retry now
+        </button>
+      </span>
+    );
+  if (status === "unnamed") return <span className="text-sm text-danger">Name the flow to save it</span>;
+  const text = status === "saving" ? "Saving…" : dirty ? "Unsaved changes" : "Saved";
+  return <span className="text-sm text-muted">{text}</span>;
+}
+
+export function Toolbar({
+  status,
+  onSave,
+  onLayout,
+  onPalette,
+  onShortcuts,
+}: {
+  status: SaveStatus;
+  onSave: () => void;
+  onLayout: () => void;
+  onPalette: () => void;
+  onShortcuts: () => void;
+}) {
   const name = useEditor((s) => s.name);
   const rename = useEditor((s) => s.rename);
-  const dirty = useEditor((s) => s.revision !== s.savedRevision);
+  const canUndo = useEditor((s) => s.past.length > 0);
+  const canRedo = useEditor((s) => s.future.length > 0);
+  const undo = useEditor((s) => s.undo);
+  const redo = useEditor((s) => s.redo);
+  const dirty = useEditor(isDirty);
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
       <Link
-        href="/"
+        href="/flows"
         aria-label="All flows"
         onNavigate={(e) => {
-          if (dirty && !window.confirm("Leave without saving your changes?")) e.preventDefault();
+          if (dirty && !window.confirm("Some changes are not saved yet. Leave anyway?"))
+            e.preventDefault();
         }}
-        className="rounded-md p-2 text-muted hover:text-text"
+        className={ICON_BUTTON}
       >
         <ArrowLeft size={18} aria-hidden />
       </Link>
@@ -27,14 +82,29 @@ export function Toolbar({ saving, onSave }: { saving: boolean; onSave: () => voi
         onChange={(e) => rename(e.target.value)}
         className="min-w-0 flex-1 rounded-md bg-transparent px-2 py-1 font-medium hover:bg-raised"
       />
-      <span className="text-sm text-muted" aria-live="polite">
-        {saving ? "Saving…" : dirty ? "Unsaved changes" : "Saved"}
-      </span>
+      <StatusText status={status} onRetry={onSave} />
+      <div className="mx-1 h-6 w-px bg-line" aria-hidden />
+      <button onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" className={ICON_BUTTON}>
+        <Undo2 size={17} aria-hidden />
+      </button>
+      <button onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" className={ICON_BUTTON}>
+        <Redo2 size={17} aria-hidden />
+      </button>
+      <button onClick={onLayout} aria-label="Auto-layout" title="Auto-layout (Shift+L)" className={ICON_BUTTON}>
+        <LayoutDashboard size={17} aria-hidden />
+      </button>
+      <button onClick={onPalette} aria-label="Command palette" title="Command palette (Ctrl+K)" className={ICON_BUTTON}>
+        <CommandIcon size={17} aria-hidden />
+      </button>
+      <button onClick={onShortcuts} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" className={ICON_BUTTON}>
+        <Keyboard size={17} aria-hidden />
+      </button>
+      <ThemeToggle className={ICON_BUTTON} />
       <button
         onClick={onSave}
-        disabled={saving || !dirty || !name.trim()}
-        title="Save (Ctrl+S)"
-        className="flex items-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent disabled:bg-raised disabled:text-muted"
+        disabled={status === "saving" || status === "conflict"}
+        title="Save a checkpoint (Ctrl+S)"
+        className="ml-1 flex items-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent disabled:opacity-60"
       >
         <Save size={15} aria-hidden /> Save
       </button>

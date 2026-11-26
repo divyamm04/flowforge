@@ -1,17 +1,23 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
-:root {
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
   --bg: #121417;
   --surface: #1a1d21;
-  --raised: #22262b;
+  --raised: #24282d;
   --line: #343a41;
   --text: #eceef0;
   --muted: #a3abb4;
   --accent: #f2894b;
   --on-accent: #1d0f05;
   --danger: #f47c7c;
+  --dots: #30363d;
+  --edge: #69737e;
+  --shadow: rgb(0 0 0 / 45%);
 
   --cat-input: #6ea8fe;
   --cat-ai: #b79cf7;
@@ -31,6 +37,39 @@
   --port-any: #a3abb4;
 }
 
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --raised: #eceef1;
+  --line: #d3d8de;
+  --text: #16181b;
+  --muted: #59616b;
+  --accent: #b8501a;
+  --on-accent: #ffffff;
+  --danger: #c22f2f;
+  --dots: #c5cbd2;
+  --edge: #7d8792;
+  --shadow: rgb(20 24 28 / 14%);
+
+  --cat-input: #2563c9;
+  --cat-ai: #7445d1;
+  --cat-data: #0f7f74;
+  --cat-logic: #93690a;
+  --cat-tool: #b83470;
+  --cat-output: #26803f;
+
+  --port-text: #26803f;
+  --port-number: #2563c9;
+  --port-boolean: #93690a;
+  --port-json: #b83470;
+  --port-file: #85693f;
+  --port-document: #0f7f74;
+  --port-embedding: #7445d1;
+  --port-collection: #b8501a;
+  --port-any: #59616b;
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -42,6 +81,7 @@
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
   --font-sans: var(--font-plex), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 body {
@@ -61,20 +101,33 @@ button:not(:disabled) {
 
 .react-flow {
   --xy-background-color: var(--bg);
-  --xy-background-pattern-color: #30363d;
-  --xy-edge-stroke: #69737e;
+  --xy-background-pattern-color: var(--dots);
+  --xy-edge-stroke: var(--edge);
   --xy-edge-stroke-selected: var(--accent);
   --xy-edge-stroke-width: 1.75;
   --xy-connectionline-stroke: var(--accent);
   --xy-minimap-background-color: var(--surface);
-  --xy-minimap-mask-background-color: rgb(18 20 23 / 70%);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--bg) 70%, transparent);
   --xy-controls-button-background-color: var(--surface);
   --xy-controls-button-background-color-hover: var(--raised);
   --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
   --xy-controls-button-border-color: var(--line);
+  --xy-node-boxshadow-selected: none;
+  --xy-resize-background-color: var(--accent);
+  --xy-selection-background-color: color-mix(in srgb, var(--accent) 8%, transparent);
+  --xy-selection-border: 1px dashed var(--accent);
 }
 
 .react-flow__attribution {
+  background: transparent;
+}
+
+/* Our node views draw their own borders and backgrounds. */
+.react-flow__node-flow,
+.react-flow__node-frame {
+  border: 0;
+  padding: 0;
   background: transparent;
 }
 
@@ -98,16 +151,20 @@ button:not(:disabled) {
   pointer-events: none;
 }
 
-.port-dot[data-connected="true"] {
-  background: var(--port-color);
-}
-
+.port-dot[data-connected="true"],
 .port:hover .port-dot {
   background: var(--port-color);
 }
 
 .node-card {
   animation: node-in 160ms ease-out;
+  transition:
+    border-color 120ms,
+    box-shadow 120ms;
+}
+
+.node-card:hover {
+  box-shadow: 0 6px 18px var(--shadow);
 }
 
 @keyframes node-in {
@@ -115,6 +172,83 @@ button:not(:disabled) {
     opacity: 0;
     transform: scale(0.94);
   }
+}
+
+/* Command palette (cmdk renders a Radix dialog). */
+[cmdk-overlay] {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+}
+
+[cmdk-dialog] {
+  position: fixed;
+  z-index: 50;
+  top: 14vh;
+  left: 50%;
+  width: min(560px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 24px 60px var(--shadow);
+  overflow: hidden;
+}
+
+[cmdk-input] {
+  width: 100%;
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  outline: none;
+}
+
+[cmdk-list] {
+  max-height: min(400px, 60vh);
+  overflow-y: auto;
+  padding: 6px;
+}
+
+[cmdk-group-heading] {
+  padding: 8px 10px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+[cmdk-item] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+[cmdk-item][data-selected="true"] {
+  background: var(--raised);
+}
+
+[cmdk-empty] {
+  padding: 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+dialog::backdrop {
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+}
+
+kbd {
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-size: 12px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--raised);
 }
 
 @media (prefers-reduced-motion: reduce) {
