@@ -42,6 +42,9 @@ describe("auto-layout", () => {
   it("interpolates positions and sizes", () => {
     const start = new Map([["n", { position: { x: 0, y: 0 }, width: 100 }]]);
     const end = new Map([["n", { position: { x: 100, y: 50 }, width: 300 }]]);
-    expect(interpolate(start, end, 0.5).get("n")).toEqual({ position: { x: 50, y: 25 }, width: 200 });
+    expect(interpolate(start, end, 0.5).get("n")).toEqual({
+      position: { x: 50, y: 25 },
+      width: 200,
+    });
   });
 });

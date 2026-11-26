@@ -1,6 +1,7 @@
 # Architecture decisions
 
 ## Pydantic is the source of truth for node types
+
 Node types are defined in Python, exported to JSON Schema and compiled to TypeScript by
 `pnpm codegen`. The engine that executes a node must agree with the form that configures it, and
 hand-written duplicates drift. A test fails when the exported JSON is stale. Alternatives: Zod as
@@ -8,36 +9,99 @@ the source (the engine is Python, so generation would point the wrong way), or O
 (does not cover node config schemas).
 
 ## Connection rules are data
+
 `ACCEPTS` maps each input type to the output types it takes, and is exported with the catalog. The
 canvas and the engine therefore apply the same table. Most rules are safe widenings; `any` outputs
 are allowed into most inputs and need a run-time check.
 
 ## Template variables become input ports
+
 `{{question}}` in a prompt adds a `question` port. The regex is exported too, but the few lines that
 turn matches into ports exist in both Python and TypeScript, with matching tests on each side.
 Alternative: one untyped "variables" input, which hides the data flow on the canvas.
 
 ## A `collection` data type
+
 Vector Search requires a `collection`, which only Vector Upsert produces. That edge makes search
 depend on upsert. Without it a parallel scheduler could search before documents were stored.
 
 ## Loop is a container, so graphs stay acyclic
+
 The whole graph can then be scheduled topologically, and the editor can reject any cycle.
 Alternative: allow back edges, which complicates scheduling, replay and termination.
 
 ## Optimistic concurrency on save
+
 A save carries the version it was based on and becomes `UPDATE ... WHERE version = ?`. A stale save
 gets 409, so two tabs cannot overwrite each other. Alternatives: last write wins (loses work), or
 CRDTs (solve live co-editing, which is not a goal).
 
 ## Drafts are validated loosely, runs strictly
+
 Saving checks shape, size limits and that edges reference real nodes. Ports, required inputs and
 cycles are checked when a flow runs, because a half-built flow must still be saveable.
 
 ## Flows are stored as JSON documents
+
 A flow is always loaded and saved whole, and snapshots are copies. Alternative: node and edge tables,
 which help only if we query across flows.
 
-## SQLite locally, for now
-Phase 1 needs no services. Postgres arrives with the worker in Phase 2, through the same SQLAlchemy
-models and Alembic migrations.
+## SQLite locally, Postgres in Docker and CI
+
+Local development needs no services. Docker Compose runs Postgres, and CI runs the backend tests
+against both SQLite and Postgres, so the two cannot drift apart unnoticed.
+
+## Containers scope connections; frames do not
+
+A Loop's children form a sub-graph that will run once per item. A child may only connect to its
+siblings and to the Loop's inner ports ("Each item" and "Result per item"), so data crosses the
+boundary only through the Loop. Frames are labels only, so their children connect anywhere. Frames
+are stored in their own list, not as nodes, so the engine never sees them. When a move or a template
+edit makes an edge invalid, the edge is removed, a toast says so, and undo restores it.
+
+## Undo history is a snapshot stack, not middleware
+
+Each edit pushes the previous `{name, nodes, edges}` onto a stack. Immutable updates make a snapshot
+three references, so 100 steps cost almost nothing. Edits with the same key inside one second
+(typing in a field, a drag, a resize) merge into one step. Alternative: `zundo` middleware, which
+records every `set`; drags and selection changes then need pausing and filtering, which was harder
+to get right than the twenty lines this takes.
+
+## Autosave, with explicit checkpoints
+
+Edits save 1.2 seconds after they stop. At most one save is in flight; edits made during it are
+saved right after. A 409 stops saving and asks for a reload, so two tabs never overwrite each other.
+Version history keeps Ctrl+S checkpoints, plus one autosave every ten minutes; otherwise autosaves
+would push every real checkpoint out of the 20 kept versions.
+
+## Copy and paste through the system clipboard
+
+Copy writes the selection as JSON to the clipboard during the browser's `copy` event, and paste
+reads it during `paste`. Both work across tabs and flows without a permission prompt. A marker
+string means ordinary text is never mistaken for nodes.
+
+## Auto-layout with ELK in a web worker
+
+ELK's layered algorithm handles ports and nested boxes (Loops and frames) and keeps edges flowing
+left to right. It runs in a worker, so a large graph never blocks the UI. GSAP then moves nodes to
+their new positions over 0.6 seconds, one store update per frame, which costs the same as a drag.
+Alternative: dagre, which is smaller but does not lay out nested graphs.
+
+## Heavy visuals only on the landing page
+
+ShaderGradient, React Three Fiber, Vanta, Liquid Metal, liquid glass and Lenis appear only on the
+landing page. In the editor they would compete with React Flow for the GPU during runs and break
+scroll-to-zoom. The landing page measured 60 fps in every section on an Intel UHD iGPU
+(`benchmarks/landing-fps.ts`). Each WebGL piece is loaded lazily, unmounts or pauses off screen, and
+has a static fallback.
+
+## three.js pinned below 0.187
+
+ShaderGradient's shaders include `cube_uv_reflection_fragment`, which three.js 0.187 removed, so the
+gradient fails to compile there. three is pinned to 0.186 until ShaderGradient updates.
+
+## Liquid glass samples a live canvas
+
+liquid-glass-js refracts a single html2canvas snapshot of the page. That re-renders the whole DOM,
+breaks on WebGL canvases and freezes anything that moves. The adapted component copies the strip of
+the hero canvas under the nav each frame and refracts that, and is plain frosted glass elsewhere.

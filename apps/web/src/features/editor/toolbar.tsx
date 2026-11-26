@@ -37,7 +37,8 @@ function StatusText({ status, onRetry }: { status: SaveStatus; onRetry: () => vo
         </button>
       </span>
     );
-  if (status === "unnamed") return <span className="text-sm text-danger">Name the flow to save it</span>;
+  if (status === "unnamed")
+    return <span className="text-sm text-danger">Name the flow to save it</span>;
   const text = status === "saving" ? "Saving…" : dirty ? "Unsaved changes" : "Saved";
   return <span className="text-sm text-muted">{text}</span>;
 }
@@ -84,19 +85,46 @@ export function Toolbar({
       />
       <StatusText status={status} onRetry={onSave} />
       <div className="mx-1 h-6 w-px bg-line" aria-hidden />
-      <button onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" className={ICON_BUTTON}>
+      <button
+        onClick={undo}
+        disabled={!canUndo}
+        aria-label="Undo"
+        title="Undo (Ctrl+Z)"
+        className={ICON_BUTTON}
+      >
         <Undo2 size={17} aria-hidden />
       </button>
-      <button onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" className={ICON_BUTTON}>
+      <button
+        onClick={redo}
+        disabled={!canRedo}
+        aria-label="Redo"
+        title="Redo (Ctrl+Shift+Z)"
+        className={ICON_BUTTON}
+      >
         <Redo2 size={17} aria-hidden />
       </button>
-      <button onClick={onLayout} aria-label="Auto-layout" title="Auto-layout (Shift+L)" className={ICON_BUTTON}>
+      <button
+        onClick={onLayout}
+        aria-label="Auto-layout"
+        title="Auto-layout (Shift+L)"
+        className={ICON_BUTTON}
+      >
         <LayoutDashboard size={17} aria-hidden />
       </button>
-      <button onClick={onPalette} aria-label="Command palette" title="Command palette (Ctrl+K)" className={ICON_BUTTON}>
+      <button
+        onClick={onPalette}
+        aria-label="Command palette"
+        title="Command palette (Ctrl+K)"
+        className={ICON_BUTTON}
+      >
         <CommandIcon size={17} aria-hidden />
       </button>
-      <button onClick={onShortcuts} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" className={ICON_BUTTON}>
+      <button
+        onClick={onShortcuts}
+        aria-label="Keyboard shortcuts"
+        title="Keyboard shortcuts (?)"
+        className={ICON_BUTTON}
+      >
         <Keyboard size={17} aria-hidden />
       </button>
       <ThemeToggle className={ICON_BUTTON} />

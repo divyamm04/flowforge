@@ -74,7 +74,9 @@ describe("loop boundaries", () => {
   it("finds edges whose template port was renamed", () => {
     const edges = [edge("text", "text", "llm", "question")];
     const renamed = nodes.map((n) =>
-      n.id === "llm" && n.type === "flow" ? { ...n, data: { ...n.data, config: { prompt: "{{q}}" } } } : n,
+      n.id === "llm" && n.type === "flow"
+        ? { ...n, data: { ...n.data, config: { prompt: "{{q}}" } } }
+        : n,
     );
     expect(invalidEdges(renamed, edges)).toHaveLength(1);
   });

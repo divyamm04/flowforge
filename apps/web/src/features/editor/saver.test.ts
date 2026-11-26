@@ -23,7 +23,11 @@ describe("FlowSaver", () => {
   it("runs one save at a time and saves edits made meanwhile", async () => {
     const calls: FlowUpdate[] = [];
     const pending = [deferred(), deferred()];
-    const saver = new FlowSaver("f", (u) => (calls.push(u), pending[calls.length - 1]!.promise), viewport);
+    const saver = new FlowSaver(
+      "f",
+      (u) => (calls.push(u), pending[calls.length - 1]!.promise),
+      viewport,
+    );
     useEditor.getState().rename("One");
     const first = saver.save(false);
     useEditor.getState().rename("Two");

@@ -1,7 +1,13 @@
 import type { Edge } from "@xyflow/react";
 import type { FlowCanvasNode } from "@/stores/document";
 
-const n = (id: string, nodeType: string, x: number, y: number, config: Record<string, unknown> = {}): FlowCanvasNode => ({
+const n = (
+  id: string,
+  nodeType: string,
+  x: number,
+  y: number,
+  config: Record<string, unknown> = {},
+): FlowCanvasNode => ({
   id,
   type: "flow",
   position: { x, y },

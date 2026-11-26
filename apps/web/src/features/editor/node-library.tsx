@@ -32,9 +32,7 @@ export function NodeLibrary({ onAdd }: { onAdd: (type: string) => void }) {
       </label>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {matches.length === 0 && (
-          <p className="px-1 text-sm text-muted">
-            No nodes match that search. Try a shorter word.
-          </p>
+          <p className="px-1 text-sm text-muted">No nodes match that search. Try a shorter word.</p>
         )}
         {CATEGORIES.map(({ id, label }) => {
           const nodes = matches.filter((n) => n.category === id);

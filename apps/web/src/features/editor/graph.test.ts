@@ -17,10 +17,7 @@ const at = (x: number, y: number) => ({ position: { x, y } });
 
 describe("reparent", () => {
   it("keeps the on-screen position and puts parents first", () => {
-    const nodes: EditorNode[] = [
-      node("a", "text_input", at(150, 120)),
-      frame("f", at(100, 100)),
-    ];
+    const nodes: EditorNode[] = [node("a", "text_input", at(150, 120)), frame("f", at(100, 100))];
     const moved = reparent(nodes, "a", "f");
     expect(ids(moved)).toEqual(["f", "a"]);
     expect(moved[1]).toMatchObject({ parentId: "f", position: { x: 50, y: 20 } });
@@ -128,7 +125,15 @@ describe("copy and paste", () => {
 
   it("only accepts clipboard text it wrote", () => {
     expect(parseClip("hello")).toBeNull();
-    expect(parseClip(JSON.stringify({ marker: CLIP_MARKER, nodes: [{ id: "x", type: "flow", data: { nodeType: "nope" } }], edges: [] }))).toBeNull();
+    expect(
+      parseClip(
+        JSON.stringify({
+          marker: CLIP_MARKER,
+          nodes: [{ id: "x", type: "flow", data: { nodeType: "nope" } }],
+          edges: [],
+        }),
+      ),
+    ).toBeNull();
     const ok = { marker: CLIP_MARKER, nodes: [node("x", "merge")], edges: [], absolute: {} };
     expect(parseClip(JSON.stringify(ok))?.nodes).toHaveLength(1);
   });

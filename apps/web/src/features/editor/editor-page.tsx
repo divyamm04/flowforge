@@ -31,7 +31,12 @@ import { SettingsPanel } from "./settings-panel";
 import { ShortcutsDialog } from "./shortcuts";
 import { Toolbar } from "./toolbar";
 import { useAutoLayout } from "./use-auto-layout";
-import { duplicateSelection, groupSelection, ungroupSelection, useEditorKeys } from "./use-editor-keys";
+import {
+  duplicateSelection,
+  groupSelection,
+  ungroupSelection,
+  useEditorKeys,
+} from "./use-editor-keys";
 
 function Editor({ flow }: { flow: Flow }) {
   const client = useQueryClient();
@@ -91,16 +96,69 @@ function Editor({ flow }: { flow: Flow }) {
 
   const actions = useMemo<PaletteAction[]>(
     () => [
-      { id: "save", label: "Save a checkpoint", icon: Save, shortcut: "Ctrl+S", run: () => void saver.save(true) },
-      { id: "undo", label: "Undo", icon: Undo2, shortcut: "Ctrl+Z", run: () => useEditor.getState().undo() },
-      { id: "redo", label: "Redo", icon: Redo2, shortcut: "Ctrl+Shift+Z", run: () => useEditor.getState().redo() },
-      { id: "layout", label: "Auto-layout", icon: LayoutDashboard, shortcut: "Shift+L", run: () => void autoLayout() },
-      { id: "fit", label: "Fit the flow to the screen", icon: Maximize, run: () => void fitView({ padding: 0.15, duration: 300 }) },
-      { id: "duplicate", label: "Duplicate selection", icon: Copy, shortcut: "Ctrl+D", run: duplicateSelection },
-      { id: "group", label: "Group selection in a frame", icon: Frame, shortcut: "Ctrl+G", run: groupSelection },
-      { id: "ungroup", label: "Remove selected frame", icon: Ungroup, shortcut: "Ctrl+Shift+G", run: ungroupSelection },
+      {
+        id: "save",
+        label: "Save a checkpoint",
+        icon: Save,
+        shortcut: "Ctrl+S",
+        run: () => void saver.save(true),
+      },
+      {
+        id: "undo",
+        label: "Undo",
+        icon: Undo2,
+        shortcut: "Ctrl+Z",
+        run: () => useEditor.getState().undo(),
+      },
+      {
+        id: "redo",
+        label: "Redo",
+        icon: Redo2,
+        shortcut: "Ctrl+Shift+Z",
+        run: () => useEditor.getState().redo(),
+      },
+      {
+        id: "layout",
+        label: "Auto-layout",
+        icon: LayoutDashboard,
+        shortcut: "Shift+L",
+        run: () => void autoLayout(),
+      },
+      {
+        id: "fit",
+        label: "Fit the flow to the screen",
+        icon: Maximize,
+        run: () => void fitView({ padding: 0.15, duration: 300 }),
+      },
+      {
+        id: "duplicate",
+        label: "Duplicate selection",
+        icon: Copy,
+        shortcut: "Ctrl+D",
+        run: duplicateSelection,
+      },
+      {
+        id: "group",
+        label: "Group selection in a frame",
+        icon: Frame,
+        shortcut: "Ctrl+G",
+        run: groupSelection,
+      },
+      {
+        id: "ungroup",
+        label: "Remove selected frame",
+        icon: Ungroup,
+        shortcut: "Ctrl+Shift+G",
+        run: ungroupSelection,
+      },
       { id: "theme", label: "Toggle light and dark theme", icon: SunMoon, run: toggleTheme },
-      { id: "shortcuts", label: "Keyboard shortcuts", icon: Keyboard, shortcut: "?", run: () => shortcutsRef.current?.showModal() },
+      {
+        id: "shortcuts",
+        label: "Keyboard shortcuts",
+        icon: Keyboard,
+        shortcut: "?",
+        run: () => shortcutsRef.current?.showModal(),
+      },
       { id: "flows", label: "Go to all flows", icon: List, run: () => router.push("/flows") },
     ],
     [saver, autoLayout, fitView, router],

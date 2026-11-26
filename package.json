@@ -9,13 +9,15 @@
     "dev:web": "pnpm --filter web dev",
     "setup": "node scripts/setup.mjs",
     "codegen": "node scripts/py.mjs -m flowforge.export_schemas && pnpm --filter @flowforge/shared codegen",
-    "lint": "pnpm --filter web lint && node scripts/py.mjs -m ruff check . && node scripts/py.mjs -m ruff format --check .",
+    "lint": "prettier --check . && pnpm --filter web lint && node scripts/py.mjs -m ruff check . && node scripts/py.mjs -m ruff format --check .",
     "typecheck": "pnpm --filter web typecheck && node scripts/py.mjs -m mypy",
     "test": "pnpm --filter web test && node scripts/py.mjs -m pytest -q",
-    "test:e2e": "playwright test --config e2e/playwright.config.ts"
+    "test:e2e": "playwright test --config e2e/playwright.config.ts",
+    "format": "prettier --write ."
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",
-    "concurrently": "^9.2.0"
+    "concurrently": "^9.2.0",
+    "prettier": "^3.10.1"
   }
 }

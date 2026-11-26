@@ -19,7 +19,11 @@ describe("schema form", () => {
     expect(fields("manual_trigger").payload).toMatchObject({ kind: "json" });
     expect(fields("file_upload").fileId).toMatchObject({ kind: "file" });
     expect(fields("text_output").renderMarkdown).toMatchObject({ kind: "boolean" });
-    expect(fields("text_splitter").chunkSize).toMatchObject({ kind: "number", integer: true, min: 50 });
+    expect(fields("text_splitter").chunkSize).toMatchObject({
+      kind: "number",
+      integer: true,
+      min: 50,
+    });
   });
 
   it("validates numbers against the schema", () => {

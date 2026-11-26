@@ -35,7 +35,8 @@ export function useAutoLayout() {
     );
     const { beginLayout, applyLayout } = useEditor.getState();
     beginLayout();
-    const finish = () => void fitView({ padding: 0.15, duration: prefersReducedMotion() ? 0 : 450 });
+    const finish = () =>
+      void fitView({ padding: 0.15, duration: prefersReducedMotion() ? 0 : 450 });
     if (prefersReducedMotion()) {
       applyLayout(targets);
       finish();

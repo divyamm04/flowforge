@@ -57,15 +57,20 @@ export function useEditorKeys(actions: EditorActions) {
     if (isEditable(e.target) || modalOpen()) return;
     const store = useEditor.getState();
     const handled = (() => {
-      if (mod && key === "z") return e.shiftKey ? store.redo() : store.undo(), true;
-      if (mod && key === "y") return store.redo(), true;
-      if (mod && key === "d") return duplicateSelection(), true;
+      if (mod && key === "z") return (e.shiftKey ? store.redo() : store.undo(), true);
+      if (mod && key === "y") return (store.redo(), true);
+      if (mod && key === "d") return (duplicateSelection(), true);
       if (mod && key === "a")
-        return store.onNodesChange(store.nodes.map((n) => ({ type: "select", id: n.id, selected: true }))), true;
-      if (mod && key === "g") return e.shiftKey ? ungroupSelection() : groupSelection(), true;
-      if (!mod && (key === "delete" || key === "backspace")) return store.deleteSelection(), true;
-      if (!mod && e.shiftKey && key === "l") return actions.layout(), true;
-      if (e.key === "?") return actions.openShortcuts(), true;
+        return (
+          store.onNodesChange(
+            store.nodes.map((n) => ({ type: "select", id: n.id, selected: true })),
+          ),
+          true
+        );
+      if (mod && key === "g") return (e.shiftKey ? ungroupSelection() : groupSelection(), true);
+      if (!mod && (key === "delete" || key === "backspace")) return (store.deleteSelection(), true);
+      if (!mod && e.shiftKey && key === "l") return (actions.layout(), true);
+      if (e.key === "?") return (actions.openShortcuts(), true);
       return false;
     })();
     if (handled) e.preventDefault();

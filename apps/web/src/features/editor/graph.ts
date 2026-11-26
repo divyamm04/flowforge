@@ -121,7 +121,12 @@ export function fitToParent(nodes: EditorNode[], id: string): EditorNode[] {
   const y = Math.max(child.position.y, inset.top);
   const width = Math.max(own.width, x + size.width + inset.right);
   const height = Math.max(own.height, y + size.height + inset.bottom);
-  if (x === child.position.x && y === child.position.y && width === own.width && height === own.height)
+  if (
+    x === child.position.x &&
+    y === child.position.y &&
+    width === own.width &&
+    height === own.height
+  )
     return nodes;
   return nodes.map((n) =>
     n.id === id
@@ -260,7 +265,11 @@ export function parseClip(text: string): Clip | null {
         (n.type === "frame" || (n.type === "flow" && getNodeType(n.data?.nodeType) !== undefined)),
     );
     return known
-      ? { nodes: nodes as EditorNode[], edges: edges as Edge[], absolute: absolute as Clip["absolute"] }
+      ? {
+          nodes: nodes as EditorNode[],
+          edges: edges as Edge[],
+          absolute: absolute as Clip["absolute"],
+        }
       : null;
   } catch {
     return null;

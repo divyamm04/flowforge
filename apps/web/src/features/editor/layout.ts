@@ -103,7 +103,10 @@ export function interpolate(
     const from = start.get(id);
     if (!from) continue;
     const frame: LayoutTarget = {
-      position: { x: lerp(from.position.x, to.position.x, t), y: lerp(from.position.y, to.position.y, t) },
+      position: {
+        x: lerp(from.position.x, to.position.x, t),
+        y: lerp(from.position.y, to.position.y, t),
+      },
     };
     if (to.width !== undefined) frame.width = lerp(from.width ?? to.width, to.width, t);
     if (to.height !== undefined) frame.height = lerp(from.height ?? to.height, to.height, t);

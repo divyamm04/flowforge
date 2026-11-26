@@ -13,7 +13,9 @@ import { HERO_FALLBACK } from "./hero-gradient";
 import { SmoothScroll, useScrollReveal } from "./smooth-scroll";
 
 // WebGL pieces load after the page is interactive and never on the server.
-const HeroGradient = dynamic(() => import("./hero-gradient").then((m) => m.HeroGradient), { ssr: false });
+const HeroGradient = dynamic(() => import("./hero-gradient").then((m) => m.HeroGradient), {
+  ssr: false,
+});
 const MetalLogo = dynamic(() => import("./metal-logo").then((m) => m.MetalLogo), {
   ssr: false,
   loading: () => <BrandMark size={128} className="text-accent" />,
@@ -23,7 +25,9 @@ const LiquidGlass = dynamic(() => import("./liquid-glass").then((m) => m.LiquidG
   ssr: false,
   loading: () => <div className="h-14 rounded-2xl border border-white/10 bg-surface/80" />,
 });
-const FlowPreview = dynamic(() => import("./flow-preview").then((m) => m.FlowPreview), { ssr: false });
+const FlowPreview = dynamic(() => import("./flow-preview").then((m) => m.FlowPreview), {
+  ssr: false,
+});
 
 const STATS = [
   { value: catalog.nodeTypes.length, label: "node types, from LLM prompts to vector search" },
@@ -34,7 +38,10 @@ const STATS = [
 const ENGINE = [
   ["Parallel by default", "Every node whose inputs are ready runs at once, under a global limit."],
   ["Live over SSE", "Node states, streamed tokens and data on each edge arrive as events."],
-  ["Built to recover", "Retries with backoff, timeouts, cancellation, and reconnect with catch-up."],
+  [
+    "Built to recover",
+    "Retries with backoff, timeouts, cancellation, and reconnect with catch-up.",
+  ],
   ["Debuggable", "Inspect any node's input and output, re-run one node, replay the whole run."],
 ] as const;
 
@@ -57,14 +64,23 @@ export function Landing() {
               <BrandMark size={22} className="text-accent" />
               FlowForge
             </Link>
-            <a href="#editor" className="hidden rounded-md px-3 py-2 text-sm hover:bg-raised sm:block">
+            <a
+              href="#editor"
+              className="hidden rounded-md px-3 py-2 text-sm hover:bg-raised sm:block"
+            >
               Editor
             </a>
-            <a href="#engine" className="hidden rounded-md px-3 py-2 text-sm hover:bg-raised sm:block">
+            <a
+              href="#engine"
+              className="hidden rounded-md px-3 py-2 text-sm hover:bg-raised sm:block"
+            >
               How runs work
             </a>
             <ThemeToggle className="rounded-md p-2 text-muted hover:bg-raised hover:text-text" />
-            <Link href="/flows" className="rounded-md bg-accent px-3 py-2 text-sm font-medium text-on-accent">
+            <Link
+              href="/flows"
+              className="rounded-md bg-accent px-3 py-2 text-sm font-medium text-on-accent"
+            >
               Open the editor
             </Link>
           </nav>
@@ -97,7 +113,10 @@ export function Landing() {
             <Link href="/flows" className={PRIMARY}>
               Open the editor
             </Link>
-            <a href="#editor" className="rounded-lg px-4 py-3 text-white/85 underline-offset-4 hover:underline">
+            <a
+              href="#editor"
+              className="rounded-lg px-4 py-3 text-white/85 underline-offset-4 hover:underline"
+            >
               See it first
             </a>
           </div>
@@ -110,9 +129,9 @@ export function Landing() {
             The canvas below is the real editor.
           </h2>
           <p data-reveal className="mt-4 max-w-2xl text-muted">
-            This is the Chat with PDF template. A file is split, embedded and stored. The search only
-            runs once the store exists, because it needs the collection that the upsert produces.
-            The editor refuses connections whose types do not fit and explains why.
+            This is the Chat with PDF template. A file is split, embedded and stored. The search
+            only runs once the store exists, because it needs the collection that the upsert
+            produces. The editor refuses connections whose types do not fit and explains why.
           </p>
           <div
             data-reveal
@@ -152,7 +171,10 @@ export function Landing() {
           <p data-reveal className="text-sm font-medium text-accent">
             In development
           </p>
-          <h2 data-reveal className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h2
+            data-reveal
+            className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl"
+          >
             Runs execute as a graph, and you watch them happen.
           </h2>
           <p data-reveal className="mt-4 max-w-2xl text-muted">
@@ -170,7 +192,10 @@ export function Landing() {
       </section>
 
       <section className="px-4 py-24">
-        <div data-reveal className="mx-auto flex max-w-5xl flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          data-reveal
+          className="mx-auto flex max-w-5xl flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between"
+        >
           <h2 className="text-2xl font-semibold tracking-tight">Start with an empty canvas.</h2>
           <Link href="/flows" className={PRIMARY}>
             Open the editor
@@ -179,7 +204,9 @@ export function Landing() {
       </section>
 
       <footer className="border-t border-line px-4 py-8 text-sm text-muted">
-        <div className="mx-auto max-w-5xl">FlowForge is a portfolio project and is in active development.</div>
+        <div className="mx-auto max-w-5xl">
+          FlowForge is a portfolio project and is in active development.
+        </div>
       </footer>
     </main>
   );

@@ -129,7 +129,10 @@ function ContainerView({
   );
 }
 
-export const FlowNodeView = memo(function FlowNodeView({ data, selected }: NodeProps<FlowCanvasNode>) {
+export const FlowNodeView = memo(function FlowNodeView({
+  data,
+  selected,
+}: NodeProps<FlowCanvasNode>) {
   const nodeType = getNodeType(data.nodeType);
   if (!nodeType) {
     return (

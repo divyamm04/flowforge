@@ -33,7 +33,8 @@ export function describeField(key: string, schema: JsonSchema): FieldSpec {
   const base: Base = { key, label: schema.title ?? key };
   if (schema.description) base.description = schema.description;
   const widget = schema["x-widget"];
-  if (widget === "textarea" || widget === "json" || widget === "file") return { ...base, kind: widget };
+  if (widget === "textarea" || widget === "json" || widget === "file")
+    return { ...base, kind: widget };
   const plain = schema.anyOf?.find((s) => s.type !== "null") ?? schema;
   if (plain.enum) return { ...base, kind: "select", options: plain.enum.map(String) };
   switch (plain.type) {
@@ -57,7 +58,10 @@ export function describeField(key: string, schema: JsonSchema): FieldSpec {
         return { ...base, kind: "tags", minItems: plain.minItems ?? 0 };
       break;
     case "object":
-      if (typeof plain.additionalProperties === "object" && plain.additionalProperties.type === "string")
+      if (
+        typeof plain.additionalProperties === "object" &&
+        plain.additionalProperties.type === "string"
+      )
         return { ...base, kind: "keyvalue" };
       break;
   }

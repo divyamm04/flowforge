@@ -146,17 +146,23 @@ test("loop containers keep their children inside", async ({ page }) => {
   await page.getByRole("button", { name: "New flow" }).click();
   const canvas = page.locator(".react-flow");
   const library = page.getByLabel("Node library");
-  await library.getByRole("button", { name: "Loop", exact: true }).dragTo(canvas, { targetPosition: { x: 200, y: 120 } });
-  const loop = page.locator(".react-flow__node", { hasText: "Run a subgraph" }).or(page.locator(".react-flow__node", { hasText: "Drop nodes here" }));
+  await library
+    .getByRole("button", { name: "Loop", exact: true })
+    .dragTo(canvas, { targetPosition: { x: 200, y: 120 } });
+  const loop = page
+    .locator(".react-flow__node", { hasText: "Run a subgraph" })
+    .or(page.locator(".react-flow__node", { hasText: "Drop nodes here" }));
   await expect(loop).toHaveCount(1);
   const box = (await loop.boundingBox())!;
-  await library
-    .getByRole("button", { name: "LLM Prompt", exact: true })
-    .dragTo(canvas, { targetPosition: { x: box.x - 256 + box.width / 2, y: box.y - 56 + box.height - 70 } });
+  await library.getByRole("button", { name: "LLM Prompt", exact: true }).dragTo(canvas, {
+    targetPosition: { x: box.x - 256 + box.width / 2, y: box.y - 56 + box.height - 70 },
+  });
   const child = page.locator(".react-flow__node", { hasText: "LLM Prompt" });
   await expect(child).toHaveCount(1);
   // The loop's inner "Each item" port connects to the child
-  await loop.locator('.react-flow__handle.source[data-handleid="item"]').dragTo(child.locator('[data-handleid="input"]'));
+  await loop
+    .locator('.react-flow__handle.source[data-handleid="item"]')
+    .dragTo(child.locator('[data-handleid="input"]'));
   await expect(page.locator(".react-flow__edge")).toHaveCount(1);
   await page.screenshot({ path: "test-results/loop.png" });
 });

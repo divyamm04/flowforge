@@ -3,7 +3,10 @@
 import { Component, type ReactNode } from "react";
 
 /** WebGL can be missing or lose its context. Show the static fallback instead of a broken page. */
-export class WebGLBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+export class WebGLBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
   state = { failed: false };
 
   static getDerivedStateFromError() {

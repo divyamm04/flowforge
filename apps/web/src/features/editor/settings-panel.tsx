@@ -91,7 +91,8 @@ function JsonField({ spec, value, onChange }: FieldProps<"json">) {
   if (!Object.is(value, seen)) {
     setSeen(value);
     const parsed = parseJson(draft);
-    if (!parsed.ok || JSON.stringify(parsed.value) !== JSON.stringify(value)) setDraft(pretty(value));
+    if (!parsed.ok || JSON.stringify(parsed.value) !== JSON.stringify(value))
+      setDraft(pretty(value));
   }
   const parsed = parseJson(draft);
   return (
@@ -172,7 +173,10 @@ function KeyValueField({ spec, value, onChange }: FieldProps<"keyvalue">) {
     onChange(toObject(next));
   };
   return (
-    <Field spec={spec} error={duplicate ? "Each name can appear only once; the last one wins" : null}>
+    <Field
+      spec={spec}
+      error={duplicate ? "Each name can appear only once; the last one wins" : null}
+    >
       {(id, describedBy) => (
         <div className="space-y-2" id={id} role="group" aria-describedby={describedBy}>
           {rows.map(([k, v], i) => (
@@ -212,7 +216,15 @@ function KeyValueField({ spec, value, onChange }: FieldProps<"keyvalue">) {
   );
 }
 
-function ConfigField({ spec, value, onChange }: { spec: FieldSpec; value: unknown; onChange: (v: unknown) => void }) {
+function ConfigField({
+  spec,
+  value,
+  onChange,
+}: {
+  spec: FieldSpec;
+  value: unknown;
+  onChange: (v: unknown) => void;
+}) {
   switch (spec.kind) {
     case "number":
       return <NumberField spec={spec} value={value} onChange={onChange} />;
@@ -258,7 +270,10 @@ function ConfigField({ spec, value, onChange }: { spec: FieldSpec; value: unknow
       return (
         <Field spec={spec}>
           {(id) => (
-            <p id={id} className="rounded-md border border-dashed border-line p-3 text-sm text-muted">
+            <p
+              id={id}
+              className="rounded-md border border-dashed border-line p-3 text-sm text-muted"
+            >
               File uploads arrive with the execution engine in Phase 2.
             </p>
           )}
@@ -307,7 +322,12 @@ function NodeSettings({ id }: { id: string }) {
   return (
     <>
       <header className="flex items-start gap-3 border-b border-line p-4">
-        <Icon size={20} style={{ color: categoryColor(nodeType.category) }} aria-hidden className="mt-0.5" />
+        <Icon
+          size={20}
+          style={{ color: categoryColor(nodeType.category) }}
+          aria-hidden
+          className="mt-0.5"
+        />
         <div className="min-w-0 flex-1">
           <h2 className="font-medium">{nodeType.label}</h2>
           <p className="text-sm text-muted">{nodeType.description}</p>

@@ -4,11 +4,34 @@ import { toUpdate } from "./document";
 import { isDirty, useEditor } from "./editor";
 
 const flow = flowFixture({
-  frames: [{ id: "g", label: "Inputs", position: { x: -50, y: -50 }, size: { width: 400, height: 300 } }],
+  frames: [
+    { id: "g", label: "Inputs", position: { x: -50, y: -50 }, size: { width: 400, height: 300 } },
+  ],
   nodes: [
-    { id: "a", type: "text_input", position: { x: 0, y: 0 }, config: { text: "hi" }, parentId: "g", size: null },
-    { id: "b", type: "text_output", position: { x: 300, y: 0 }, config: {}, parentId: null, size: null },
-    { id: "loop", type: "loop", position: { x: 0, y: 400 }, config: { concurrency: 3 }, parentId: null, size: { width: 500, height: 300 } },
+    {
+      id: "a",
+      type: "text_input",
+      position: { x: 0, y: 0 },
+      config: { text: "hi" },
+      parentId: "g",
+      size: null,
+    },
+    {
+      id: "b",
+      type: "text_output",
+      position: { x: 300, y: 0 },
+      config: {},
+      parentId: null,
+      size: null,
+    },
+    {
+      id: "loop",
+      type: "loop",
+      position: { x: 0, y: 400 },
+      config: { concurrency: 3 },
+      parentId: null,
+      size: { width: 500, height: 300 },
+    },
   ],
 });
 const state = () => useEditor.getState();
@@ -98,7 +121,9 @@ describe("history", () => {
   it("drops edges to a template port when the template changes, and undo restores them", () => {
     state().addNode("llm", { x: 0, y: 0 });
     const llm = state().nodes.at(-1)!.id;
-    expect(state().connect({ source: "a", sourceHandle: "text", target: llm, targetHandle: "input" })).toBe(true);
+    expect(
+      state().connect({ source: "a", sourceHandle: "text", target: llm, targetHandle: "input" }),
+    ).toBe(true);
     state().updateConfig(llm, "prompt", "{{question}}");
     expect(state().edges.some((e) => e.target === llm)).toBe(false);
     state().undo();

@@ -34,15 +34,13 @@ export function inputPorts(nodeType: NodeType, config: Record<string, unknown>):
     [...template.matchAll(new RegExp(catalog.variablePattern, "g"))].map((m) => m[1]!),
   );
   for (const p of nodeType.inputs) names.delete(p.name);
-  const dynamic = [...names].map(
-    (name): Port => ({
-      name,
-      label: name,
-      dataType: "any",
-      required: true,
-      multiple: false,
-      inner: false,
-    }),
-  );
+  const dynamic = [...names].map((name): Port => ({
+    name,
+    label: name,
+    dataType: "any",
+    required: true,
+    multiple: false,
+    inner: false,
+  }));
   return [...nodeType.inputs, ...dynamic];
 }

@@ -1,6 +1,7 @@
 # FlowForge
 
-A visual AI workflow builder. Work in progress: the editor works, flows do not run yet.
+A visual AI workflow builder. Work in progress: the editor works, and flows do not run yet (the
+execution engine is Phase 2).
 
 ## Run locally
 
@@ -12,7 +13,16 @@ pnpm run setup
 pnpm dev
 ```
 
-Open http://localhost:3000. API docs are at http://localhost:8000/docs.
+Keep that terminal open while you use the app. Open http://localhost:3000 for the landing page and
+http://localhost:3000/flows for the editor. API docs are at http://localhost:8000/docs.
+
+### With Docker
+
+```
+docker compose up --build
+```
+
+This runs Postgres (with pgvector), Redis, the API and the web app on the same ports.
 
 ## Checks
 
@@ -23,5 +33,16 @@ pnpm test
 pnpm test:e2e
 ```
 
-Run `pnpm exec playwright install chromium` once before the end-to-end test. Run `pnpm codegen`
-after changing node types or wire models in Python.
+Run `pnpm exec playwright install chromium` once before the end-to-end tests. Run `pnpm codegen`
+after changing node types or wire models in Python. `pnpm format` applies Prettier.
+
+## Where things are
+
+- `apps/api`: FastAPI, SQLAlchemy and Alembic. Node types are defined in `flowforge/nodes`.
+- `apps/web`: Next.js. The editor is in `src/features/editor`, the landing page in
+  `src/features/landing`.
+- `packages/shared`: types and the node catalog, generated from the Python models.
+- `docs/decisions.md`: why things are built the way they are.
+
+Third-party code: `apps/web/src/vendor` holds components from React Bits (MIT + Commons Clause)
+and the license for the liquid-glass shader adapted from liquid-glass-js (MIT).

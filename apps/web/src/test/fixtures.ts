@@ -34,7 +34,13 @@ export const edge = (
   sourceHandle: string,
   target: string,
   targetHandle: string,
-): Edge => ({ id: `${source}.${sourceHandle}-${target}.${targetHandle}`, source, sourceHandle, target, targetHandle });
+): Edge => ({
+  id: `${source}.${sourceHandle}-${target}.${targetHandle}`,
+  source,
+  sourceHandle,
+  target,
+  targetHandle,
+});
 
 export const flowFixture = (extra: Partial<Flow> = {}): Flow => ({
   id: "f",
@@ -46,8 +52,22 @@ export const flowFixture = (extra: Partial<Flow> = {}): Flow => ({
   viewport: { x: 1, y: 2, zoom: 0.5 },
   frames: [],
   nodes: [
-    { id: "a", type: "text_input", position: { x: 0, y: 0 }, config: { text: "hi" }, parentId: null, size: null },
-    { id: "b", type: "text_output", position: { x: 300, y: 0 }, config: {}, parentId: null, size: null },
+    {
+      id: "a",
+      type: "text_input",
+      position: { x: 0, y: 0 },
+      config: { text: "hi" },
+      parentId: null,
+      size: null,
+    },
+    {
+      id: "b",
+      type: "text_output",
+      position: { x: 300, y: 0 },
+      config: {},
+      parentId: null,
+      size: null,
+    },
   ],
   edges: [{ id: "e", source: "a", sourcePort: "text", target: "b", targetPort: "text" }],
   ...extra,

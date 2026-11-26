@@ -171,9 +171,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
     set((s) => {
       const key = editKey(changes);
       const nodes = applyNodeChanges(changes, s.nodes);
-      return key === null
-        ? { nodes }
-        : { ...record(s, key), nodes, revision: s.revision + 1 };
+      return key === null ? { nodes } : { ...record(s, key), nodes, revision: s.revision + 1 };
     }),
 
   onEdgesChange: (changes) =>
@@ -239,7 +237,11 @@ export const useEditor = create<EditorState>()((set, get) => ({
   },
 
   ungroup: () => {
-    const frames = new Set(get().nodes.filter((n) => n.selected && n.type === "frame").map((n) => n.id));
+    const frames = new Set(
+      get()
+        .nodes.filter((n) => n.selected && n.type === "frame")
+        .map((n) => n.id),
+    );
     if (frames.size === 0) return false;
     set((s) => ({ ...record(s), nodes: graph.ungroup(s.nodes, frames), revision: s.revision + 1 }));
     return true;

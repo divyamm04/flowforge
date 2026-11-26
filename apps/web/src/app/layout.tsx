@@ -10,7 +10,11 @@ const plex = IBM_Plex_Sans({
   weight: ["400", "500", "600"],
   variable: "--font-plex",
 });
-const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400"], variable: "--font-plex-mono" });
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400"],
+  variable: "--font-plex-mono",
+});
 
 export const metadata: Metadata = {
   title: "FlowForge",

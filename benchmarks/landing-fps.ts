@@ -3,7 +3,14 @@ import { chromium } from "@playwright/test";
 
 const gpu = process.argv[2] === "gpu";
 const browser = await chromium.launch({
-  args: gpu ? ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader=false"] : [],
+  args: gpu
+    ? [
+        "--use-angle=d3d11",
+        "--enable-gpu",
+        "--ignore-gpu-blocklist",
+        "--enable-unsafe-swiftshader=false",
+      ]
+    : [],
 });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 await page.goto("http://localhost:3000/");
