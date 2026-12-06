@@ -9,6 +9,7 @@ import {
   Keyboard,
   LayoutDashboard,
   Maximize,
+  Play,
   Redo2,
   Save,
   SunMoon,
@@ -17,7 +18,7 @@ import {
   List,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toggleTheme } from "@/components/theme";
 import { notify } from "@/components/toasts";
 import { ApiError, api } from "@/lib/api";
@@ -26,6 +27,7 @@ import { useRouter } from "next/navigation";
 import { Canvas } from "./canvas";
 import { CommandPalette, type PaletteAction } from "./command-palette";
 import { NodeLibrary } from "./node-library";
+import { cancelRun, resetRun, startRun } from "./runner";
 import { FlowSaver } from "./saver";
 import { SettingsPanel } from "./settings-panel";
 import { ShortcutsDialog } from "./shortcuts";
@@ -89,13 +91,36 @@ function Editor({ flow }: { flow: Flow }) {
     );
   };
 
+  // A run reads the flow the server has, so unsaved edits are saved first.
+  const run = useCallback(async () => {
+    if (await saver.flush()) return startRun(flow.id);
+    if (saver.status === "conflict")
+      notify("Changed in another tab. Reload before running.", "error");
+    else if (!useEditor.getState().name.trim()) notify("Name the flow before running it", "error");
+    else notify("Could not save the latest changes, so the run did not start", "error");
+  }, [saver, flow.id]);
+  useEffect(() => resetRun, []);
+
   const save = () => void saver.save(true);
   const layout = () => void autoLayout();
   const openShortcuts = () => shortcutsRef.current?.showModal();
-  useEditorKeys({ save, layout, openPalette: () => setPaletteOpen(true), openShortcuts });
+  useEditorKeys({
+    save,
+    layout,
+    run: () => void run(),
+    openPalette: () => setPaletteOpen(true),
+    openShortcuts,
+  });
 
   const actions = useMemo<PaletteAction[]>(
     () => [
+      {
+        id: "run",
+        label: "Run the flow",
+        icon: Play,
+        shortcut: "Ctrl+Enter",
+        run: () => void run(),
+      },
       {
         id: "save",
         label: "Save a checkpoint",
@@ -161,7 +186,7 @@ function Editor({ flow }: { flow: Flow }) {
       },
       { id: "flows", label: "Go to all flows", icon: List, run: () => router.push("/flows") },
     ],
-    [saver, autoLayout, fitView, router],
+    [saver, autoLayout, fitView, router, run],
   );
 
   return (
@@ -172,6 +197,8 @@ function Editor({ flow }: { flow: Flow }) {
         onLayout={layout}
         onPalette={() => setPaletteOpen(true)}
         onShortcuts={openShortcuts}
+        onRun={() => void run()}
+        onStop={cancelRun}
       />
       <div className="flex min-h-0 flex-1">
         <NodeLibrary onAdd={addAtCenter} />

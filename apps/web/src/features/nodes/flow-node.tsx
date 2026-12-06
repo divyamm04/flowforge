@@ -2,8 +2,10 @@
 
 import { getNodeType, inputPorts, type NodeType, type Port } from "@flowforge/shared";
 import { Handle, NodeResizer, Position, useNodeConnections, type NodeProps } from "@xyflow/react";
+import { CircleCheck, CircleMinus, CircleX, LoaderCircle, RotateCw } from "lucide-react";
 import { memo, type CSSProperties } from "react";
 import type { FlowCanvasNode, FlowNodeData } from "@/stores/document";
+import { useRun, type NodeRun, type NodeRunStatus } from "@/stores/run";
 import { categoryColor, portColor } from "./appearance";
 import { FALLBACK_ICON, ICONS } from "./icons";
 
@@ -64,6 +66,52 @@ function Header({ nodeType, data }: { nodeType: NodeType; data: FlowNodeData }) 
   );
 }
 
+const RUN_LABELS: Record<NodeRunStatus, string> = {
+  queued: "Waiting",
+  running: "Running",
+  retrying: "Retrying",
+  succeeded: "Done",
+  failed: "Failed",
+  skipped: "Skipped",
+  cancelled: "Stopped",
+};
+
+function RunIcon({ status }: { status: NodeRunStatus }) {
+  const props = { size: 14, "aria-hidden": true } as const;
+  if (status === "running")
+    return (
+      <LoaderCircle {...props} className="animate-spin text-accent motion-reduce:animate-none" />
+    );
+  if (status === "retrying") return <RotateCw {...props} className="text-accent" />;
+  if (status === "succeeded") return <CircleCheck {...props} className="text-success" />;
+  if (status === "failed") return <CircleX {...props} className="text-danger" />;
+  return <CircleMinus {...props} className="text-muted" />;
+}
+
+/** What the last run did at this node: its state, then the streamed text, result or error. */
+function RunPanel({ run }: { run: NodeRun }) {
+  const message = run.status === "failed" || run.status === "skipped" || run.status === "retrying";
+  return (
+    <div className="border-t border-line px-3 py-2 text-xs" aria-live="polite">
+      <p className="flex items-center gap-1.5 font-medium">
+        <RunIcon status={run.status} />
+        {RUN_LABELS[run.status]}
+      </p>
+      {message && run.error && (
+        <p className={`mt-1 ${run.status === "skipped" ? "text-muted" : "text-danger"}`}>
+          {run.error}
+        </p>
+      )}
+      {run.text && (
+        // nodrag and nowheel let the text be selected and scrolled instead of moving the canvas.
+        <p className="nodrag nowheel mt-1.5 max-h-40 cursor-text overflow-y-auto whitespace-pre-wrap select-text break-words text-muted">
+          {run.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function OuterPorts({ inputs, outputs }: { inputs: Port[]; outputs: Port[] }) {
   return (
     <div className="grid grid-cols-2 py-2">
@@ -86,16 +134,19 @@ function ContainerView({
   data,
   inputs,
   selected,
+  run,
 }: {
   nodeType: NodeType;
   data: FlowNodeData;
   inputs: Port[];
   selected: boolean;
+  run: NodeRun | undefined;
 }) {
   const innerSource = nodeType.outputs.filter((p) => p.inner);
   const innerTarget = inputs.filter((p) => p.inner);
   return (
     <div
+      data-run={run?.status}
       className={`node-card flex h-full w-full flex-col rounded-lg border-2 border-dashed ${
         selected ? "border-accent" : "border-line"
       }`}
@@ -130,9 +181,11 @@ function ContainerView({
 }
 
 export const FlowNodeView = memo(function FlowNodeView({
+  id,
   data,
   selected,
 }: NodeProps<FlowCanvasNode>) {
+  const run = useRun((s) => s.nodes[id]);
   const nodeType = getNodeType(data.nodeType);
   if (!nodeType) {
     return (
@@ -143,15 +196,25 @@ export const FlowNodeView = memo(function FlowNodeView({
   }
   const inputs = inputPorts(nodeType, data.config);
   if (nodeType.container)
-    return <ContainerView nodeType={nodeType} data={data} inputs={inputs} selected={selected} />;
+    return (
+      <ContainerView
+        nodeType={nodeType}
+        data={data}
+        inputs={inputs}
+        selected={selected}
+        run={run}
+      />
+    );
   return (
     <div
+      data-run={run?.status}
       className={`node-card w-60 rounded-lg border bg-surface ${
         selected ? "border-accent" : "border-line hover:border-muted"
       }`}
     >
       <Header nodeType={nodeType} data={data} />
       <OuterPorts inputs={inputs} outputs={nodeType.outputs} />
+      {run && <RunPanel run={run} />}
     </div>
   );
 });

@@ -15,6 +15,7 @@
   --accent: #f2894b;
   --on-accent: #1d0f05;
   --danger: #f47c7c;
+  --success: #79cf8c;
   --dots: #30363d;
   --edge: #69737e;
   --shadow: rgb(0 0 0 / 45%);
@@ -48,6 +49,7 @@
   --accent: #b8501a;
   --on-accent: #ffffff;
   --danger: #c22f2f;
+  --success: #1d7a35;
   --dots: #c5cbd2;
   --edge: #7d8792;
   --shadow: rgb(20 24 28 / 14%);
@@ -80,6 +82,7 @@
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
+  --color-success: var(--success);
   --font-sans: var(--font-plex), system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
@@ -174,6 +177,42 @@ button:not(:disabled) {
   }
 }
 
+/* Run state is an outline, so the selection border stays visible during a run. */
+.node-card[data-run] {
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+}
+
+.node-card[data-run="queued"] {
+  outline-color: var(--line);
+}
+
+.node-card[data-run="running"],
+.node-card[data-run="retrying"] {
+  outline-color: var(--accent);
+  animation: run-pulse 1.2s ease-in-out infinite;
+}
+
+.node-card[data-run="succeeded"] {
+  outline-color: var(--success);
+}
+
+.node-card[data-run="failed"] {
+  outline-color: var(--danger);
+}
+
+.node-card[data-run="skipped"],
+.node-card[data-run="cancelled"] {
+  outline-color: var(--line);
+  opacity: 0.75;
+}
+
+@keyframes run-pulse {
+  50% {
+    outline-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+}
+
 /* Command palette (cmdk renders a Radix dialog). */
 [cmdk-overlay] {
   position: fixed;
@@ -252,7 +291,8 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .node-card {
+  .node-card,
+  .node-card[data-run] {
     animation: none;
   }
 }

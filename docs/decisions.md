@@ -124,3 +124,13 @@ of three times with growing delays.
 Retries, backoff and timeout live in `settings` on each node, with defaults per node type (LLM and
 network nodes retry 3 times). They apply to every node the same way, so they stay out of each
 node's own config model.
+
+## Runs start inside the API until the worker exists
+
+`POST /api/flows/{id}/runs` runs the saved flow in the API process and keeps its events in memory.
+`GET /api/runs/{id}/events` streams them as server-sent events: everything so far, then new events
+until the run ends. The event `seq` is the SSE id, so a reconnecting browser sends `Last-Event-ID`
+and gets only what it missed. The editor saves before it runs, so the run matches the canvas.
+Runs end when the API restarts and only the latest 50 finished runs are kept. The 2b worker
+replaces this with Redis and Postgres behind the same two endpoints. Alternative: WebSockets, which
+need their own reconnect and replay logic, while EventSource does both.

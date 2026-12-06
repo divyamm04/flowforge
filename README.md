@@ -1,8 +1,9 @@
 # FlowForge
 
-A visual AI workflow builder. Work in progress: the editor works, and flows run from the terminal
-with `pnpm try-flow <flow id>` until the editor gets a Run button. LLM nodes use Groq or Gemini when
-their keys are in `apps/api/.env` (see `.env.example`); add `--fake-llm` to run without keys.
+A visual AI workflow builder. Work in progress: build a flow in the editor and press Run (or
+Ctrl+Enter) to watch each node work and see its result. LLM nodes use Groq or Gemini when their keys
+are in `apps/api/.env` (see `.env.example`). `pnpm try-flow <flow id> --fake-llm` runs a flow in the
+terminal without any keys.
 
 ## Run locally
 

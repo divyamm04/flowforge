@@ -166,3 +166,43 @@ test("loop containers keep their children inside", async ({ page }) => {
   await expect(page.locator(".react-flow__edge")).toHaveCount(1);
   await page.screenshot({ path: "test-results/loop.png" });
 });
+
+test("run a flow from the editor and see each node's result", async ({ page }) => {
+  await page.goto("/flows");
+  await page.getByRole("button", { name: "New flow" }).click();
+  await page.getByLabel("Flow name").fill(`E2E run ${Date.now()}`);
+  const canvas = page.locator(".react-flow");
+  const library = page.getByLabel("Node library");
+  const place = async (label: string, x: number, y: number) =>
+    library
+      .getByRole("button", { name: label, exact: true })
+      .dragTo(canvas, { targetPosition: { x, y } });
+  await place("Text Input", 60, 100);
+  await place("Text Output", 460, 60);
+  await place("LLM Prompt", 460, 300);
+  await port(page, "Text Input", "text", "source").dragTo(
+    port(page, "Text Output", "text", "target"),
+  );
+  await port(page, "Text Input", "text", "source").dragTo(
+    port(page, "LLM Prompt", "input", "target"),
+  );
+  await expect(page.locator(".react-flow__edge")).toHaveCount(2);
+
+  await page.locator(".react-flow__node", { hasText: "Text Input" }).click();
+  await page.getByLabel("Text", { exact: true }).fill("Hello from the run");
+
+  // Run saves the edits first, so the run sees the new text.
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  const output = page.locator(".react-flow__node", { hasText: "Text Output" });
+  await expect(output).toContainText("Done");
+  await expect(output).toContainText("Hello from the run");
+  await expect(output.locator(".node-card")).toHaveAttribute("data-run", "succeeded");
+
+  // The LLM node defaults to Ollama, which is not set up here, so it fails with the setup hint.
+  const llm = page.locator(".react-flow__node", { hasText: "LLM Prompt" });
+  await expect(llm).toContainText("Failed");
+  await expect(llm).toContainText("The ollama provider is not set up");
+  await expect(page.getByText("Run failed: 1 node failed.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  await page.screenshot({ path: "test-results/run.png" });
+});

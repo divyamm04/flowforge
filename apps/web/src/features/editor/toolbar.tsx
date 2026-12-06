@@ -5,13 +5,16 @@ import {
   Command as CommandIcon,
   Keyboard,
   LayoutDashboard,
+  Play,
   Redo2,
   Save,
+  Square,
   Undo2,
 } from "lucide-react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme";
 import { isDirty, useEditor } from "@/stores/editor";
+import { isRunning, useRun } from "@/stores/run";
 import type { SaveStatus } from "./saver";
 
 const ICON_BUTTON =
@@ -49,9 +52,13 @@ export function Toolbar({
   onLayout,
   onPalette,
   onShortcuts,
+  onRun,
+  onStop,
 }: {
   status: SaveStatus;
   onSave: () => void;
+  onRun: () => void;
+  onStop: () => void;
   onLayout: () => void;
   onPalette: () => void;
   onShortcuts: () => void;
@@ -63,6 +70,7 @@ export function Toolbar({
   const undo = useEditor((s) => s.undo);
   const redo = useEditor((s) => s.redo);
   const dirty = useEditor(isDirty);
+  const running = useRun(isRunning);
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
       <Link
@@ -132,10 +140,28 @@ export function Toolbar({
         onClick={onSave}
         disabled={status === "saving" || status === "conflict"}
         title="Save a checkpoint (Ctrl+S)"
-        className="ml-1 flex items-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent disabled:opacity-60"
+        className="ml-1 flex items-center gap-2 rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:bg-raised disabled:opacity-60"
       >
         <Save size={15} aria-hidden /> Save
       </button>
+      {running ? (
+        <button
+          onClick={onStop}
+          title="Stop the run"
+          className="flex w-20 items-center justify-center gap-2 rounded-md border border-danger px-3 py-1.5 text-sm font-medium text-danger hover:bg-raised"
+        >
+          <Square size={13} fill="currentColor" aria-hidden /> Stop
+        </button>
+      ) : (
+        <button
+          onClick={onRun}
+          disabled={status === "conflict"}
+          title="Run the flow (Ctrl+Enter)"
+          className="flex w-20 items-center justify-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent disabled:opacity-60"
+        >
+          <Play size={14} fill="currentColor" aria-hidden /> Run
+        </button>
+      )}
     </header>
   );
 }

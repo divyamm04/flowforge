@@ -642,6 +642,20 @@
       "title": "Position",
       "type": "object"
     },
+    "RunCreated": {
+      "additionalProperties": false,
+      "properties": {
+        "runId": {
+          "title": "Runid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "runId"
+      ],
+      "title": "RunCreated",
+      "type": "object"
+    },
     "RunEvent": {
       "additionalProperties": false,
       "description": "One step of a run. Streamed to the browser and stored, so a run can be replayed.",

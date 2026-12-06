@@ -80,6 +80,28 @@ export class FlowSaver {
     }
   }
 
+  /**
+   * Saves now and waits until the server has every edit, for actions that read the saved flow,
+   * such as a run. Resolves false when saving is blocked or failed.
+   */
+  async flush(): Promise<boolean> {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      if (this.status === "conflict" || !useEditor.getState().name.trim()) return false;
+      if (this.inFlight) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        continue;
+      }
+      if (!isDirty(useEditor.getState())) {
+        clearTimeout(this.timer);
+        this.timer = undefined;
+        return true;
+      }
+      await this.save(false);
+      if (this.status === "error") return false;
+    }
+    return false;
+  }
+
   dispose() {
     clearTimeout(this.timer);
     this.timer = undefined;

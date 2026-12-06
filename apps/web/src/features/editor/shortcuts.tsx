@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { forwardRef } from "react";
 
 export const SHORTCUTS: { keys: string[]; action: string }[] = [
+  { keys: ["Ctrl", "Enter"], action: "Run the flow" },
   { keys: ["Ctrl", "K"], action: "Command palette" },
   { keys: ["Ctrl", "S"], action: "Save a checkpoint (changes also save automatically)" },
   { keys: ["Ctrl", "Z"], action: "Undo" },

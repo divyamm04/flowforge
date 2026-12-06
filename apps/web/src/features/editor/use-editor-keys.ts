@@ -8,6 +8,7 @@ import { CLIP_MARKER, copySelection, instantiate, parseClip } from "./graph";
 export interface EditorActions {
   save: () => void;
   layout: () => void;
+  run: () => void;
   openPalette: () => void;
   openShortcuts: () => void;
 }
@@ -52,6 +53,12 @@ export function useEditorKeys(actions: EditorActions) {
     if (mod && key === "s") {
       e.preventDefault();
       actions.save();
+      return;
+    }
+    // Works while typing too, so a prompt can be tried without leaving the field.
+    if (mod && key === "enter" && !modalOpen()) {
+      e.preventDefault();
+      actions.run();
       return;
     }
     if (isEditable(e.target) || modalOpen()) return;

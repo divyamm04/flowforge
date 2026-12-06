@@ -53,6 +53,40 @@ describe("FlowSaver", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("flush waits for a save in flight and then saves later edits", async () => {
+    const calls: FlowUpdate[] = [];
+    const pending = [deferred(), deferred()];
+    const saver = new FlowSaver(
+      "f",
+      (u) => (calls.push(u), pending[calls.length - 1]!.promise),
+      viewport,
+    );
+    useEditor.getState().rename("One");
+    void saver.save(false);
+    useEditor.getState().rename("Two");
+    let flushed: boolean | undefined;
+    void saver.flush().then((ok) => (flushed = ok));
+    pending[0]!.resolve({ ...flowFixture(), version: 4 });
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    expect(flushed).toBeUndefined();
+    pending[1]!.resolve({ ...flowFixture(), version: 5 });
+    await vi.waitFor(() => expect(flushed).toBe(true));
+    expect(calls[1]).toMatchObject({ name: "Two" });
+  });
+
+  it("flush reports a save it cannot make", async () => {
+    const saver = new FlowSaver(
+      "f",
+      vi.fn().mockRejectedValue(new ApiError(500, "down")),
+      viewport,
+    );
+    useEditor.getState().rename("One");
+    expect(await saver.flush()).toBe(false);
+    useEditor.getState().rename(" ");
+    expect(await saver.flush()).toBe(false);
+    saver.dispose();
+  });
+
   it("does not save an unnamed flow", async () => {
     const send = vi.fn();
     const saver = new FlowSaver("f", send, viewport);

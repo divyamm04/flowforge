@@ -16,6 +16,7 @@ export interface WireSchemas {
   NodeType?: NodeType;
   Port?: Port;
   Position?: Position1;
+  RunCreated?: RunCreated;
   RunEvent?: RunEvent;
   Size?: Size;
   ValidationIssue?: ValidationIssue;
@@ -214,6 +215,9 @@ export interface Port {
    * Sits on a container's inner edge and connects to its children
    */
   inner: boolean;
+}
+export interface RunCreated {
+  runId: string;
 }
 /**
  * One step of a run. Streamed to the browser and stored, so a run can be replayed.

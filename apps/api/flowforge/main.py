@@ -1,11 +1,24 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-from flowforge.api import flows
+from flowforge.api import flows, runs
 from flowforge.nodes import NODE_TYPES
+from flowforge.runs import runs as run_manager
 from flowforge.schemas import NodeType
 
-app = FastAPI(title="FlowForge API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    yield
+    # Runs live in this process, so they end with it.
+    await run_manager.shutdown()
+
+
+app = FastAPI(title="FlowForge API", lifespan=lifespan)
 app.include_router(flows.router, prefix="/api")
+app.include_router(runs.router, prefix="/api")
 
 
 @app.get("/api/health")

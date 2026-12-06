@@ -221,6 +221,10 @@ class RunEvent(Wire):
     payload: dict[str, JsonValue] = {}
 
 
+class RunCreated(Wire):
+    run_id: str
+
+
 class FlowVersionSummary(Wire):
     """A checkpoint in a flow's history. Versions are sparse: not every autosave is kept."""
 
