@@ -108,6 +108,10 @@ and an object arriving at a number input fails with a clear message.
 
 LLM nodes call `ProviderRegistry.get(name).stream(...)`. Providers stream chunks and report token
 usage, and cost comes from a small price table (free tiers are ₹0, but tokens are still counted).
+Groq, Gemini and any OpenAI-compatible server share one provider (`openai_compat.py`), since
+they all speak the OpenAI chat completions API. A provider is registered when its key is in
+`apps/api/.env`. Rate limits, timeouts and 5xx answers raise `TransientError` and are retried; a
+rejected key or an unknown model raises `NodeError` and fails at once.
 The Structured Extractor validates the model's JSON against the user's schema. If it does not
 match, it asks once more with the error explained, then fails.
 

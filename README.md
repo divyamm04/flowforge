@@ -1,7 +1,8 @@
 # FlowForge
 
-A visual AI workflow builder. Work in progress: the editor works, and flows do not run yet (the
-execution engine is Phase 2).
+A visual AI workflow builder. Work in progress: the editor works, and flows run from the terminal
+with `pnpm try-flow <flow id>` until the editor gets a Run button. LLM nodes use Groq or Gemini when
+their keys are in `apps/api/.env` (see `.env.example`); add `--fake-llm` to run without keys.
 
 ## Run locally
 

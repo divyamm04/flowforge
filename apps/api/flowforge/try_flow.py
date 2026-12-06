@@ -2,7 +2,8 @@
 
     python -m flowforge.try_flow <flow id> [--fake-llm]
 
---fake-llm answers every LLM node with a canned reply, so flows run without any provider set up.
+LLM nodes use the providers whose keys are in apps/api/.env. --fake-llm answers every LLM node with
+a canned reply instead, so flows run without any provider set up.
 """
 
 import argparse
@@ -17,6 +18,7 @@ from flowforge.engine.compile import compile_flow
 from flowforge.engine.scheduler import EngineOptions, run_flow
 from flowforge.nodes.registry import default_registry
 from flowforge.providers.base import SETUP_HINTS, ProviderRegistry
+from flowforge.providers.configured import configured_providers
 from flowforge.providers.fake import FakeProvider
 from flowforge.schemas import FlowDocument, RunEvent
 
@@ -39,8 +41,10 @@ async def main(flow_id: str, fake_llm: bool) -> int:
             print(f"  [{where}] {issue.message}")
         return 1
     labels = {n.id: n.label for n in compiled.flow.nodes.values()}
-    providers = ProviderRegistry(
-        [FakeProvider(name=name, token_delay=0.02) for name in SETUP_HINTS] if fake_llm else []
+    providers = (
+        ProviderRegistry([FakeProvider(name=name, token_delay=0.02) for name in SETUP_HINTS])
+        if fake_llm
+        else configured_providers()
     )
 
     async def show(event: RunEvent) -> None:
