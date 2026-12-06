@@ -13,8 +13,8 @@ pnpm run setup
 pnpm dev
 ```
 
-Keep that terminal open while you use the app. Open http://localhost:3000 for the landing page and
-http://localhost:3000/flows for the editor. API docs are at http://localhost:8000/docs.
+Keep that terminal open while you use the app. Open http://localhost:3100 for the landing page and
+http://localhost:3100/flows for the editor. API docs are at http://localhost:8000/docs.
 
 ### With Docker
 

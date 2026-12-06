@@ -13,7 +13,7 @@ const browser = await chromium.launch({
     : [],
 });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-await page.goto("http://localhost:3000/");
+await page.goto("http://localhost:3100/");
 await page.waitForTimeout(3000);
 const FPS_SCRIPT = `new Promise((resolve) => {
   let frames = 0;

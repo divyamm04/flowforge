@@ -36,7 +36,7 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       args: { API_URL: "http://api:8000" }
-    ports: ["3000:3000"]
+    ports: ["3100:3000"]
     depends_on: [api]
 
 volumes:
