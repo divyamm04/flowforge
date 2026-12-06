@@ -31,4 +31,7 @@ async def client(tmp_path: Path) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(transport=ASGITransport(app), base_url="http://test") as c:
         yield c
     app.dependency_overrides.clear()
+    # Leave the database empty: CI applies the migrations to the same Postgres database next.
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.drop_all)
     await engine.dispose()
