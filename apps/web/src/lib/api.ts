@@ -1,4 +1,11 @@
-import type { Flow, FlowDocument, FlowSummary, FlowUpdate, RunCreated } from "@flowforge/shared";
+import type {
+  Flow,
+  FlowDocument,
+  FlowSummary,
+  FlowUpdate,
+  ProviderInfo,
+  RunCreated,
+} from "@flowforge/shared";
 
 export class ApiError extends Error {
   constructor(
@@ -34,6 +41,7 @@ export const api = {
     request<Flow>(`/flows/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(doc) }),
   deleteFlow: (id: string) =>
     request<void>(`/flows/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  listProviders: () => request<ProviderInfo[]>("/providers"),
   startRun: (flowId: string) =>
     request<RunCreated>(`/flows/${encodeURIComponent(flowId)}/runs`, { method: "POST" }),
   cancelRun: (runId: string) =>

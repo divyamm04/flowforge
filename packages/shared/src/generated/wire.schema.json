@@ -642,6 +642,49 @@
       "title": "Position",
       "type": "object"
     },
+    "ProviderInfo": {
+      "additionalProperties": false,
+      "description": "An LLM provider as the editor offers it. Models are listed only for set-up providers.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "configured": {
+          "title": "Configured",
+          "type": "boolean"
+        },
+        "models": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models",
+          "type": "array"
+        },
+        "defaultModel": {
+          "title": "Defaultmodel",
+          "type": "string"
+        },
+        "setupHint": {
+          "title": "Setuphint",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "configured",
+        "models",
+        "defaultModel",
+        "setupHint"
+      ],
+      "title": "ProviderInfo",
+      "type": "object"
+    },
     "RunCreated": {
       "additionalProperties": false,
       "properties": {

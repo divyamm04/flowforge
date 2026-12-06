@@ -221,6 +221,17 @@ class RunEvent(Wire):
     payload: dict[str, JsonValue] = {}
 
 
+class ProviderInfo(Wire):
+    """An LLM provider as the editor offers it. Models are listed only for set-up providers."""
+
+    name: str
+    label: str
+    configured: bool
+    models: list[str]
+    default_model: str
+    setup_hint: str
+
+
 class RunCreated(Wire):
     run_id: str
 

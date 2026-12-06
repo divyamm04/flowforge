@@ -25,3 +25,8 @@ def configured_providers(config: Settings = settings) -> ProviderRegistry:
             )
         )
     return ProviderRegistry(providers)
+
+
+def get_providers() -> ProviderRegistry:
+    """The FastAPI dependency, without arguments, so tests can swap in fake providers."""
+    return configured_providers()

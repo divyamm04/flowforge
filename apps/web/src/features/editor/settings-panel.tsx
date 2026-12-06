@@ -1,12 +1,13 @@
 "use client";
 
-import { getNodeType } from "@flowforge/shared";
+import { getNodeType, type ProviderInfo } from "@flowforge/shared";
 import { Plus, Trash2, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { categoryColor } from "@/features/nodes/appearance";
 import { FALLBACK_ICON, ICONS } from "@/features/nodes/icons";
 import { useEditor } from "@/stores/editor";
+import { modelFor, useProviders } from "./providers";
 import { describeFields, parseJson, parseNumber, type FieldSpec } from "./schema-form";
 
 const INPUT =
@@ -308,6 +309,109 @@ function ConfigField({
   }
 }
 
+const OTHER_MODEL = "__other__";
+
+/** The Provider field, saying which providers still need a key. */
+function ProviderField({
+  spec,
+  providers,
+  value,
+  onChange,
+}: {
+  spec: FieldSpec;
+  providers: ProviderInfo[];
+  value: string;
+  onChange: (provider: ProviderInfo) => void;
+}) {
+  const current = providers.find((p) => p.name === value);
+  return (
+    <Field spec={spec}>
+      {(id) => (
+        <>
+          <select
+            id={id}
+            value={value}
+            aria-describedby={current?.configured === false ? `${id}-setup` : undefined}
+            onChange={(e) => {
+              const next = providers.find((p) => p.name === e.target.value);
+              if (next) onChange(next);
+            }}
+            className={INPUT}
+          >
+            {providers.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.configured ? p.label : `${p.label} (not set up)`}
+              </option>
+            ))}
+          </select>
+          {current && !current.configured && (
+            <p id={`${id}-setup`} className="text-xs text-danger">
+              Not set up yet. {current.setupHint}, then restart the API.
+            </p>
+          )}
+        </>
+      )}
+    </Field>
+  );
+}
+
+/** The Model field: the provider's chat models, or any name typed under "Other model". */
+function ModelField({
+  spec,
+  provider,
+  value,
+  onChange,
+}: {
+  spec: FieldSpec;
+  provider: ProviderInfo | undefined;
+  value: string;
+  onChange: (model: string) => void;
+}) {
+  const [typing, setTyping] = useState(false);
+  const models = provider?.configured ? provider.models : [];
+  const listed = models.includes(value);
+  const showInput = models.length === 0 || typing || !listed;
+  return (
+    <Field spec={spec}>
+      {(id, describedBy) => (
+        <>
+          {models.length > 0 && (
+            <select
+              id={id}
+              value={showInput ? OTHER_MODEL : value}
+              onChange={(e) => {
+                if (e.target.value === OTHER_MODEL) return setTyping(true);
+                setTyping(false);
+                onChange(e.target.value);
+              }}
+              className={INPUT}
+            >
+              {models.map((m) => (
+                <option key={m} value={m}>
+                  {m === provider?.defaultModel ? `${m} (recommended)` : m}
+                </option>
+              ))}
+              <option value={OTHER_MODEL}>Other model…</option>
+            </select>
+          )}
+          {showInput && (
+            <input
+              id={models.length > 0 ? undefined : id}
+              aria-label={models.length > 0 ? "Model name" : undefined}
+              aria-describedby={describedBy}
+              value={value}
+              placeholder={provider?.defaultModel}
+              spellCheck={false}
+              onChange={(e) => onChange(e.target.value)}
+              className={INPUT}
+            />
+          )}
+        </>
+      )}
+    </Field>
+  );
+}
+
 function NodeSettings({ id }: { id: string }) {
   const data = useEditor((s) => {
     const node = s.nodes.find((n) => n.id === id);
@@ -317,7 +421,13 @@ function NodeSettings({ id }: { id: string }) {
   const deleteSelection = useEditor((s) => s.deleteSelection);
   const nodeType = data ? getNodeType(data.nodeType) : undefined;
   const fields = useMemo(() => (nodeType ? describeFields(nodeType.configSchema) : []), [nodeType]);
+  const usesProvider = fields.some((f) => f.key === "provider");
+  const providers = useProviders();
   if (!data || !nodeType) return null;
+  // Without the list (API down or still loading) the plain fields from the schema still work.
+  const providerList = usesProvider ? providers.data : undefined;
+  // Older flows may lack keys added later; the engine uses the defaults for them, so show those.
+  const config = { ...nodeType.defaultConfig, ...data.config };
   const Icon = ICONS[nodeType.icon] ?? FALLBACK_ICON;
   return (
     <>
@@ -335,14 +445,41 @@ function NodeSettings({ id }: { id: string }) {
       </header>
       <div className="space-y-5 p-4">
         {fields.length === 0 && <p className="text-sm text-muted">This node has no settings.</p>}
-        {fields.map((spec) => (
-          <ConfigField
-            key={spec.key}
-            spec={spec}
-            value={data.config[spec.key]}
-            onChange={(value) => updateConfig(id, spec.key, value)}
-          />
-        ))}
+        {fields.map((spec) => {
+          if (providerList && spec.key === "provider")
+            return (
+              <ProviderField
+                key={spec.key}
+                spec={spec}
+                providers={providerList}
+                value={asString(config.provider)}
+                onChange={(p) =>
+                  updateConfig(id, "provider", p.name, {
+                    model: modelFor(p, asString(config.model)),
+                  })
+                }
+              />
+            );
+          if (providerList && spec.key === "model")
+            return (
+              <ModelField
+                // A new provider starts with its own list rather than a half-typed name.
+                key={`model:${asString(config.provider)}`}
+                spec={spec}
+                provider={providerList.find((p) => p.name === config.provider)}
+                value={asString(config.model)}
+                onChange={(model) => updateConfig(id, "model", model)}
+              />
+            );
+          return (
+            <ConfigField
+              key={spec.key}
+              spec={spec}
+              value={config[spec.key]}
+              onChange={(value) => updateConfig(id, spec.key, value)}
+            />
+          );
+        })}
       </div>
       <div className="border-t border-line p-4">
         <button

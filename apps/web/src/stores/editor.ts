@@ -42,7 +42,8 @@ interface EditorState extends EditorDocument {
   rename: (name: string) => void;
   /** Returns the new node id. */
   addNode: (type: string, position: XYPosition) => string | undefined;
-  updateConfig: (id: string, key: string, value: unknown) => void;
+  /** `also` sets more keys in the same undo step, such as a model that goes with a provider. */
+  updateConfig: (id: string, key: string, value: unknown, also?: Record<string, unknown>) => void;
   setFrameLabel: (id: string, label: string) => void;
   onNodesChange: (changes: NodeChange<EditorNode>[]) => void;
   onEdgesChange: (changes: EdgeChange[]) => void;
@@ -143,11 +144,11 @@ export const useEditor = create<EditorState>()((set, get) => ({
     return node.id;
   },
 
-  updateConfig: (id, key, value) =>
+  updateConfig: (id, key, value, also) =>
     set((s) => {
       const nodes = s.nodes.map((n) =>
         n.id === id && n.type === "flow"
-          ? { ...n, data: { ...n.data, config: { ...n.data.config, [key]: value } } }
+          ? { ...n, data: { ...n.data, config: { ...n.data.config, [key]: value, ...also } } }
           : n,
       );
       return {

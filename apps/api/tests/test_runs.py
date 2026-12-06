@@ -4,9 +4,9 @@ from typing import Any
 
 from httpx import AsyncClient
 
-from flowforge.api.runs import get_providers
 from flowforge.main import app
 from flowforge.providers.base import ProviderRegistry
+from flowforge.providers.configured import get_providers
 from flowforge.providers.fake import FakeProvider
 from flowforge.runs import Run, runs
 from flowforge.schemas import RunEvent

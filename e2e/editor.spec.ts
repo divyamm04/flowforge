@@ -206,3 +206,68 @@ test("run a flow from the editor and see each node's result", async ({ page }) =
   await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
   await page.screenshot({ path: "test-results/run.png" });
 });
+
+test("pick an LLM provider and model from the lists", async ({ page }) => {
+  // A fixed list, so the test does not depend on which keys this machine has.
+  await page.route("**/api/providers", (route) =>
+    route.fulfill({
+      json: [
+        {
+          name: "groq",
+          label: "Groq",
+          configured: true,
+          models: ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
+          defaultModel: "openai/gpt-oss-20b",
+          setupHint: "Add GROQ_API_KEY to apps/api/.env",
+        },
+        {
+          name: "gemini",
+          label: "Gemini",
+          configured: false,
+          models: [],
+          defaultModel: "gemini-2.5-flash",
+          setupHint: "Add GEMINI_API_KEY to apps/api/.env",
+        },
+        {
+          name: "ollama",
+          label: "Ollama (on this computer)",
+          configured: false,
+          models: [],
+          defaultModel: "llama3.2:3b",
+          setupHint: "Start Ollama",
+        },
+      ],
+    }),
+  );
+  await page.goto("/flows");
+  await page.getByRole("button", { name: "New flow" }).click();
+  await page
+    .getByLabel("Node library")
+    .getByRole("button", { name: "LLM Prompt", exact: true })
+    .dragTo(page.locator(".react-flow"), { targetPosition: { x: 300, y: 150 } });
+  const node = page.locator(".react-flow__node", { hasText: "LLM Prompt" });
+  await node.click();
+
+  const provider = page.getByLabel("Provider", { exact: true });
+  const model = page.getByLabel("Model", { exact: true });
+  await expect(provider.locator("option", { hasText: "Groq" })).toHaveText("Groq");
+  await expect(provider.locator("option", { hasText: "Gemini" })).toHaveText("Gemini (not set up)");
+
+  // Switching provider picks that provider's recommended model.
+  await provider.selectOption("groq");
+  await expect(model).toHaveValue("openai/gpt-oss-20b");
+  await expect(node).toContainText("openai/gpt-oss-20b");
+  await model.selectOption("qwen/qwen3.8-27b");
+  await expect(node).toContainText("qwen/qwen3.8-27b");
+
+  // Any other name can be typed.
+  await model.selectOption({ label: "Other model…" });
+  await page.getByLabel("Model name").fill("my-fine-tune");
+  await expect(node).toContainText("my-fine-tune");
+
+  // A provider without a key says how to set it up, and the model is typed.
+  await provider.selectOption("gemini");
+  await expect(page.getByText("Add GEMINI_API_KEY to apps/api/.env")).toBeVisible();
+  await expect(model).toHaveValue("gemini-2.5-flash");
+  await page.screenshot({ path: "test-results/models.png" });
+});

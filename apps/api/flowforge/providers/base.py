@@ -56,6 +56,9 @@ class ProviderRegistry:
     def __init__(self, providers: Sequence[LLMProvider] = ()):
         self._providers = {p.name: p for p in providers}
 
+    def find(self, name: str) -> LLMProvider | None:
+        return self._providers.get(name)
+
     def get(self, name: str) -> LLMProvider:
         provider = self._providers.get(name)
         if provider is None:

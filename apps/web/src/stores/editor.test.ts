@@ -126,6 +126,21 @@ describe("history", () => {
     vi.useRealTimers();
   });
 
+  it("sets extra config keys in the same undo step", () => {
+    state().addNode("llm", { x: 0, y: 0 });
+    const llm = state().nodes.at(-1)!.id;
+    const steps = state().past.length;
+    state().updateConfig(llm, "provider", "groq", { model: "openai/gpt-oss-20b" });
+    const config = () => {
+      const node = state().nodes.find((n) => n.id === llm);
+      return node?.type === "flow" ? node.data.config : {};
+    };
+    expect(config()).toMatchObject({ provider: "groq", model: "openai/gpt-oss-20b" });
+    expect(state().past).toHaveLength(steps + 1);
+    state().undo();
+    expect(config()).toMatchObject({ provider: "ollama", model: "llama3.2:3b" });
+  });
+
   it("drops edges to a template port when the template changes, and undo restores them", () => {
     state().addNode("llm", { x: 0, y: 0 });
     const llm = state().nodes.at(-1)!.id;

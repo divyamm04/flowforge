@@ -33,7 +33,8 @@ class OpenAICompatibleProvider:
         client: httpx.AsyncClient | None = None,
     ):
         self.name = name
-        self._url = base_url.rstrip("/") + "/chat/completions"
+        self._base_url = base_url.rstrip("/")
+        self._url = self._base_url + "/chat/completions"
         # Local servers often need no key, so the header is only sent when there is one.
         self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._client = client
@@ -85,6 +86,18 @@ class OpenAICompatibleProvider:
             raise TransientError(f"{self.name} did not answer in time") from None
         except httpx.TransportError as e:
             raise TransientError(f"Could not reach {self.name}: {e}") from None
+        finally:
+            if self._client is None:
+                await client.aclose()
+
+    async def list_models(self) -> list[str]:
+        """Every model id the provider offers this key. Gemini prefixes its ids with models/."""
+        client = self._client or httpx.AsyncClient(timeout=TIMEOUT)
+        try:
+            response = await client.get(self._base_url + "/models", headers=self._headers)
+            response.raise_for_status()
+            data = response.json().get("data") or []
+            return [str(m["id"]).removeprefix("models/") for m in data if "id" in m]
         finally:
             if self._client is None:
                 await client.aclose()

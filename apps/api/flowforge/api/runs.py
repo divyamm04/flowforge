@@ -11,18 +11,13 @@ from flowforge.engine.compile import compile_flow
 from flowforge.engine.scheduler import EngineOptions
 from flowforge.nodes.registry import default_registry
 from flowforge.providers.base import ProviderRegistry
-from flowforge.providers.configured import configured_providers
+from flowforge.providers.configured import get_providers
 from flowforge.runs import Run, runs
 from flowforge.schemas import FlowDocument, RunCreated
 
 router = APIRouter(tags=["runs"])
 REGISTRY = default_registry()
 Session = Annotated[AsyncSession, Depends(get_session)]
-
-
-def get_providers() -> ProviderRegistry:
-    """A dependency, so tests can swap in fake providers."""
-    return configured_providers()
 
 
 Providers = Annotated[ProviderRegistry, Depends(get_providers)]

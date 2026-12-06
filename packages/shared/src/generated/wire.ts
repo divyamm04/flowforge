@@ -16,6 +16,7 @@ export interface WireSchemas {
   NodeType?: NodeType;
   Port?: Port;
   Position?: Position1;
+  ProviderInfo?: ProviderInfo;
   RunCreated?: RunCreated;
   RunEvent?: RunEvent;
   Size?: Size;
@@ -215,6 +216,17 @@ export interface Port {
    * Sits on a container's inner edge and connects to its children
    */
   inner: boolean;
+}
+/**
+ * An LLM provider as the editor offers it. Models are listed only for set-up providers.
+ */
+export interface ProviderInfo {
+  name: string;
+  label: string;
+  configured: boolean;
+  models: string[];
+  defaultModel: string;
+  setupHint: string;
 }
 export interface RunCreated {
   runId: string;
