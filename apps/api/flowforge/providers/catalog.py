@@ -34,9 +34,14 @@ NOT_CHAT = re.compile(
 )
 CHAT_PREFIXES = {"gemini": ("gemini-", "gemma-")}
 
+# Providers on this computer. Their URL is set by default, so they count as set up only while
+# they answer; otherwise the editor would offer Ollama whenever it is not running.
+LOCAL = {"ollama"}
+
 CACHE_SECONDS = 600.0
 RETRY_SECONDS = 60.0
-_cache: dict[str, tuple[float, list[str]]] = {}
+LOCAL_CACHE_SECONDS = 15.0
+_cache: dict[str, tuple[float, list[str] | None]] = {}
 
 
 def chat_models(provider: str, ids: list[str]) -> list[str]:
@@ -56,22 +61,25 @@ def chat_models(provider: str, ids: list[str]) -> list[str]:
     return keep
 
 
-async def _models(provider: OpenAICompatibleProvider, now: float) -> list[str]:
+async def _models(provider: OpenAICompatibleProvider, now: float) -> list[str] | None:
+    """The provider's chat models; None when a local provider does not answer."""
     cached = _cache.get(provider.name)
     if cached and cached[0] > now:
         return cached[1]
+    local = provider.name in LOCAL
+    models: list[str] | None
     try:
         models = chat_models(provider.name, await provider.list_models())
-        expires = now + CACHE_SECONDS
+        expires = now + (LOCAL_CACHE_SECONDS if local else CACHE_SECONDS)
     except Exception as e:  # noqa: BLE001 - any failure falls back to the built-in list
         logger.warning("Could not list %s models: %s", provider.name, e)
-        models = FALLBACK_MODELS.get(provider.name, [])
-        expires = now + RETRY_SECONDS
+        models = None if local else FALLBACK_MODELS.get(provider.name, [])
+        expires = now + (LOCAL_CACHE_SECONDS if local else RETRY_SECONDS)
     _cache[provider.name] = (expires, models)
     return models
 
 
-async def _no_models() -> list[str]:
+async def _no_models() -> list[str] | None:
     return []
 
 
@@ -86,13 +94,12 @@ async def list_providers(registry: ProviderRegistry) -> list[ProviderInfo]:
     )
     found: list[ProviderInfo] = []
     for (name, provider), models in zip(providers.items(), lists, strict=True):
-        label = LABELS[name]
         found.append(
             ProviderInfo(
                 name=name,
-                label=label,
-                configured=provider is not None,
-                models=models,
+                label=LABELS[name],
+                configured=provider is not None and models is not None,
+                models=models or [],
                 default_model=DEFAULT_MODELS.get(name, models[0] if models else ""),
                 setup_hint=SETUP_HINTS.get(name, ""),
             )

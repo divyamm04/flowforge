@@ -148,6 +148,26 @@ def test_only_providers_with_keys_are_registered() -> None:
         registry.get("gemini")
 
 
+@pytest.mark.parametrize(
+    ("setting", "url"),
+    [
+        ("http://localhost:11434", "http://localhost:11434/v1/chat/completions"),
+        ("http://localhost:11434/v1/", "http://localhost:11434/v1/chat/completions"),
+    ],
+)
+def test_ollama_is_reached_through_its_openai_style_api(setting: str, url: str) -> None:
+    config = Settings.model_validate({"OLLAMA_BASE_URL": setting})
+    ollama = configured_providers(config).get("ollama")
+    assert isinstance(ollama, OpenAICompatibleProvider)
+    assert ollama._url == url
+
+
+def test_ollama_is_off_without_a_url() -> None:
+    config = Settings.model_validate({"OLLAMA_BASE_URL": ""})
+    with pytest.raises(NodeError, match="Start Ollama"):
+        configured_providers(config).get("ollama")
+
+
 async def test_reasoning_is_kept_apart_from_the_reply_and_replies_can_be_capped() -> None:
     sent: list[httpx.Request] = []
 

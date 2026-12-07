@@ -72,6 +72,24 @@ async def test_a_failed_listing_falls_back_to_known_models() -> None:
     assert gemini.configured and gemini.models == catalog.FALLBACK_MODELS["gemini"]
 
 
+async def test_ollama_is_set_up_only_while_it_answers() -> None:
+    running = provider("ollama", models_endpoint(["nomic-embed-text:latest", "llama3.2:3b"]))
+    found = await list_providers(ProviderRegistry([running]))
+    ollama = next(p for p in found if p.name == "ollama")
+    assert ollama.configured and ollama.models == ["llama3.2:3b"]
+
+    catalog._cache.clear()
+
+    def refused(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection refused", request=request)
+
+    stopped = provider("ollama", httpx.MockTransport(refused))
+    found = await list_providers(ProviderRegistry([stopped]))
+    ollama = next(p for p in found if p.name == "ollama")
+    assert not ollama.configured and ollama.models == []
+    assert ollama.setup_hint.startswith("Start Ollama")
+
+
 async def test_the_endpoint_lists_providers(client: AsyncClient) -> None:
     groq = provider("groq", models_endpoint(["openai/gpt-oss-20b"]))
     app.dependency_overrides[get_providers] = lambda: ProviderRegistry([groq])

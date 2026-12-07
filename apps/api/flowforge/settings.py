@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     # Provider keys keep the names each provider documents, without the FLOWFORGE_ prefix.
     groq_api_key: SecretStr = Field(default=SecretStr(""), validation_alias="GROQ_API_KEY")
     gemini_api_key: SecretStr = Field(default=SecretStr(""), validation_alias="GEMINI_API_KEY")
+    # Ollama on this computer, e.g. http://localhost:11434. Unset turns the provider off.
+    ollama_base_url: str = Field(default="", validation_alias="OLLAMA_BASE_URL")
     openai_compatible_base_url: str = Field(
         default="", validation_alias="OPENAI_COMPATIBLE_BASE_URL"
     )
