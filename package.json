@@ -4,8 +4,10 @@
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "scripts": {
-    "dev": "concurrently -k -n api,web \"pnpm dev:api\" \"pnpm dev:web\"",
+    "dev": "pnpm migrate && concurrently -k -n api,worker,web \"pnpm dev:api\" \"pnpm dev:worker\" \"pnpm dev:web\"",
     "dev:api": "node scripts/py.mjs -m uvicorn flowforge.main:app --reload --port 8000",
+    "dev:worker": "node scripts/py.mjs -m flowforge.worker",
+    "migrate": "node scripts/py.mjs -m alembic upgrade head",
     "dev:web": "pnpm --filter web dev",
     "setup": "node scripts/setup.mjs",
     "codegen": "node scripts/py.mjs -m flowforge.export_schemas && pnpm --filter @flowforge/shared codegen",

@@ -80,4 +80,12 @@ describe("applyEvent", () => {
     seq = 0;
     expect(play([event("run_finished", undefined, { status: "weird" })]).status).toBe("failed");
   });
+
+  it("keeps the reason a run failed when no node failed", () => {
+    seq = 0;
+    const error = "The worker stopped while this run was in progress. Run the flow again.";
+    const done = play([event("run_finished", undefined, { status: "failed", error })]);
+    expect(done.status).toBe("failed");
+    expect(done.summary?.error).toBe(error);
+  });
 });

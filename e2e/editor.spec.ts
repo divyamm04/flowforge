@@ -207,6 +207,18 @@ test("run a flow from the editor and see each node's result", async ({ page }) =
   await expect(page.getByText("Run failed: 1 node failed.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
   await page.screenshot({ path: "test-results/run.png" });
+
+  // The worker kept the run, so it replays from the history after a reload.
+  await page.reload();
+  await expect(output.locator(".node-card")).not.toHaveAttribute("data-run");
+  await page.getByRole("button", { name: "Run history" }).click();
+  const runs = page.getByRole("list", { name: "Recent runs" }).getByRole("button");
+  await expect(runs).toHaveCount(1);
+  await expect(runs.first()).toContainText("Failed");
+  await page.screenshot({ path: "test-results/run-history.png" });
+  await runs.first().click();
+  await expect(output).toContainText("Hello from the run");
+  await expect(llm).toContainText("The ollama provider is not set up");
 });
 
 test("pick an LLM provider and model from the lists", async ({ page }) => {

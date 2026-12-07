@@ -15,6 +15,9 @@ export default defineConfig({
       reuseExistingServer: true,
       timeout: 60_000,
     },
+    // Runs are carried out by the worker. It serves nothing to wait for, so Playwright only starts
+    // it; a second worker beside one from pnpm dev is fine, as each run is claimed once.
+    { command: "pnpm dev:worker", cwd: root },
     {
       command: "pnpm dev:web",
       cwd: root,

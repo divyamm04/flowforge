@@ -17,8 +17,12 @@ def make_engine(url: str) -> AsyncEngine:
     if engine.dialect.name == "sqlite":
 
         @event.listens_for(engine.sync_engine, "connect")
-        def _enable_foreign_keys(connection: Any, _record: Any) -> None:
+        def _configure(connection: Any, _record: Any) -> None:
             connection.execute("PRAGMA foreign_keys=ON")
+            # The API and the worker share the file: WAL lets one read while the other writes,
+            # and busy_timeout makes a writer wait for the other instead of failing.
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA busy_timeout=5000")
 
     return engine
 
@@ -30,3 +34,8 @@ SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 async def get_session() -> AsyncIterator[AsyncSession]:
     async with SessionLocal() as session:
         yield session
+
+
+def get_sessions() -> async_sessionmaker[AsyncSession]:
+    """For work that outlives a request, such as an event stream, which opens a session per read."""
+    return SessionLocal

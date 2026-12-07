@@ -4,7 +4,7 @@ Code: `apps/api/flowforge/engine/`. Tests: `apps/api/tests/engine/`.
 
 The engine takes a saved flow, checks that it can run, and runs it as a graph of asyncio tasks.
 While it runs it emits a stream of events that the browser animates and the database stores. It
-has no HTTP, database or Redis code. The caller passes in the node registry, the LLM providers and
+has no HTTP or database code. The caller passes in the node registry, the LLM providers and
 an event sink, so the same engine runs in the worker, in a CLI (`pnpm try-flow <id>`) and in
 tests with fake time.
 
@@ -69,8 +69,8 @@ branches would have produced.
   attempts; the rest to 1.
 - **Timeouts:** each attempt runs inside `asyncio.timeout(...)`.
 - **Cancellation:** cancelling the run's task cancels every running node task. Running and
-  not-yet-started nodes get `node_cancelled`, and the run ends as `cancelled`. In 2b the worker
-  turns a user's Cancel click into this task cancellation.
+  not-yet-started nodes get `node_cancelled`, and the run ends as `cancelled`. The worker
+  turns a user's Stop click into this task cancellation.
 
 ### Loops
 
@@ -90,7 +90,7 @@ result.
 `run_started`, `node_queued`, `node_started`, `node_token`, `node_log`, `node_retrying`,
 `node_succeeded`, `node_failed`, `node_skipped`, `node_cancelled`, `edge_data`, `run_finished`.
 
-Each event has a `seq` that increases by one. In 2b that number lets a reconnecting browser ask for
+Each event has a `seq` that increases by one. That number lets a reconnecting browser ask for
 everything after the last event it saw (SSE's `Last-Event-ID`), and lets replay walk the run in
 order.
 

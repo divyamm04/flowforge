@@ -15,7 +15,9 @@ pnpm run setup
 pnpm dev
 ```
 
-Keep that terminal open while you use the app. Open http://localhost:3100 for the landing page and
+`pnpm dev` applies database migrations, then starts the API, the worker that carries out runs, and
+the web app. Keep that terminal open while you use the app. Runs keep going when the API restarts,
+and each flow's recent runs are under the history button in the editor. Open http://localhost:3100 for the landing page and
 http://localhost:3100/flows for the editor. API docs are at http://localhost:8000/docs.
 
 ### With Docker
@@ -24,7 +26,7 @@ http://localhost:3100/flows for the editor. API docs are at http://localhost:800
 docker compose up --build
 ```
 
-This runs Postgres (with pgvector), Redis, the API and the web app on the same ports.
+This runs Postgres (with pgvector), Redis, the API, a worker and the web app on the same ports.
 
 ## Checks
 
@@ -40,7 +42,8 @@ after changing node types or wire models in Python. `pnpm format` applies Pretti
 
 ## Where things are
 
-- `apps/api`: FastAPI, SQLAlchemy and Alembic. Node types are defined in `flowforge/nodes`.
+- `apps/api`: FastAPI, SQLAlchemy and Alembic. Node types are defined in `flowforge/nodes`; the
+  worker is `flowforge/worker.py`.
 - `apps/web`: Next.js. The editor is in `src/features/editor`, the landing page in
   `src/features/landing`.
 - `packages/shared`: types and the node catalog, generated from the Python models.

@@ -1,61 +1,109 @@
+import asyncio
 from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from flowforge.db import flows as store
-from flowforge.db.session import get_session
+from flowforge.db import flows as flow_store
+from flowforge.db import runs as store
+from flowforge.db.models import RunRow
+from flowforge.db.session import get_session, get_sessions
 from flowforge.engine.compile import compile_flow
-from flowforge.engine.scheduler import EngineOptions
 from flowforge.nodes.registry import default_registry
-from flowforge.providers.base import ProviderRegistry
-from flowforge.providers.configured import get_providers
-from flowforge.runs import Run, runs
-from flowforge.schemas import FlowDocument, RunCreated
+from flowforge.schemas import FlowDocument, RunCreated, RunEvent, RunSummary
 
 router = APIRouter(tags=["runs"])
 REGISTRY = default_registry()
 Session = Annotated[AsyncSession, Depends(get_session)]
+Sessions = Annotated[async_sessionmaker[AsyncSession], Depends(get_sessions)]
+
+POLL_SECONDS = 0.1
+KEEPALIVE_SECONDS = 15.0
 
 
-Providers = Annotated[ProviderRegistry, Depends(get_providers)]
-
-
-def _require(run_id: str) -> Run:
-    run = runs.get(run_id)
+async def _require(session: AsyncSession, run_id: str) -> RunRow:
+    run = await store.get(session, run_id)
     if run is None:
-        raise HTTPException(404, "Run not found. Runs are kept until the API restarts.")
+        raise HTTPException(404, "Run not found")
     return run
 
 
 @router.post("/flows/{flow_id}/runs", status_code=201)
-async def start_run(flow_id: str, session: Session, providers: Providers) -> RunCreated:
-    """Runs the saved version of a flow. Save first so the run matches the canvas."""
-    row = await store.get(session, flow_id)
+async def start_run(flow_id: str, session: Session) -> RunCreated:
+    """Queues the saved version of a flow for a worker. Save first so the run matches the canvas."""
+    row = await flow_store.get(session, flow_id)
     if row is None:
         raise HTTPException(404, "Flow not found")
-    compiled = compile_flow(FlowDocument.model_validate(row, from_attributes=True), REGISTRY)
+    doc = FlowDocument.model_validate(row, from_attributes=True)
+    compiled = compile_flow(doc, REGISTRY)
     if compiled.flow is None:
         first, more = compiled.issues[0].message, len(compiled.issues) - 1
         extra = f" (and {more} more)" if more else ""
         raise HTTPException(422, f"This flow cannot run yet: {first}{extra}")
-    run = runs.start(compiled.flow, flow_id, EngineOptions(registry=REGISTRY, providers=providers))
+    run = await store.create(session, row, doc.model_dump(mode="json", by_alias=True))
     return RunCreated(run_id=run.id)
+
+
+@router.get("/flows/{flow_id}/runs")
+async def list_runs(flow_id: str, session: Session) -> list[RunSummary]:
+    """The flow's recent runs, newest first."""
+    if await flow_store.get(session, flow_id) is None:
+        raise HTTPException(404, "Flow not found")
+    return [
+        RunSummary.model_validate(r, from_attributes=True)
+        for r in await store.for_flow(session, flow_id)
+    ]
+
+
+@router.get("/runs/{run_id}")
+async def get_run(run_id: str, session: Session) -> RunSummary:
+    return RunSummary.model_validate(await _require(session, run_id), from_attributes=True)
+
+
+async def follow(
+    sessions: async_sessionmaker[AsyncSession],
+    run_id: str,
+    after: int = 0,
+    keepalive: float = KEEPALIVE_SECONDS,
+    poll: float = POLL_SECONDS,
+) -> AsyncIterator[RunEvent | None]:
+    """Yields the run's events after seq `after`, then new ones as the worker records them, until
+    run_finished. Yields None when nothing happened for `keepalive` seconds."""
+    quiet = 0.0
+    while True:
+        async with sessions() as session:
+            found = await store.events_after(session, run_id, after)
+        for event in found:
+            yield event
+            after = event.seq
+            if event.type == "run_finished":
+                return
+        if found:
+            quiet = 0.0
+            continue
+        await asyncio.sleep(poll)
+        quiet += poll
+        if quiet >= keepalive:
+            quiet = 0.0
+            yield None
 
 
 @router.get("/runs/{run_id}/events")
 async def run_events(
-    run_id: str, last_event_id: Annotated[str | None, Header()] = None
+    run_id: str,
+    session: Session,
+    sessions: Sessions,
+    last_event_id: Annotated[str | None, Header()] = None,
 ) -> StreamingResponse:
     """Server-sent events: every event so far, then new ones until the run ends. A reconnecting
-    EventSource sends Last-Event-ID and gets only what it missed."""
-    run = _require(run_id)
+    EventSource sends Last-Event-ID and gets only what it missed. A finished run replays."""
+    await _require(session, run_id)
     after = int(last_event_id) if last_event_id and last_event_id.isdigit() else 0
 
     async def stream() -> AsyncIterator[str]:
-        async for event in run.follow(after):
+        async for event in follow(sessions, run_id, after):
             if event is None:
                 yield ": keepalive\n\n"
             else:
@@ -70,6 +118,7 @@ async def run_events(
 
 
 @router.post("/runs/{run_id}/cancel", status_code=202)
-async def cancel_run(run_id: str) -> None:
-    _require(run_id)
-    runs.cancel(run_id)
+async def cancel_run(run_id: str, session: Session) -> None:
+    run = await _require(session, run_id)
+    if run.status in ("queued", "running"):
+        await store.request_cancel(session, run_id)

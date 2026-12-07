@@ -1,17 +1,22 @@
 import asyncio
 import json
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from flowforge.main import app
+from flowforge.api.runs import follow
+from flowforge.db import runs as store
+from flowforge.db.models import RunRow
 from flowforge.providers.base import ProviderRegistry
-from flowforge.providers.configured import get_providers
 from flowforge.providers.fake import FakeProvider
-from flowforge.runs import Run, runs
-from flowforge.schemas import RunEvent
+from flowforge.worker import Worker
 
 LLM = {"provider": "fake", "model": "test"}
+Sessions = async_sessionmaker[AsyncSession]
 
 
 def three_nodes(prompt: str = "{{input}}") -> dict[str, Any]:
@@ -42,8 +47,36 @@ def three_nodes(prompt: str = "{{input}}") -> dict[str, Any]:
     }
 
 
-def use_provider(provider: FakeProvider) -> None:
-    app.dependency_overrides[get_providers] = lambda: ProviderRegistry([provider])
+class Providers:
+    def __init__(self) -> None:
+        self.registry = ProviderRegistry([FakeProvider()])
+
+    def __call__(self) -> ProviderRegistry:
+        return self.registry
+
+
+@pytest.fixture
+def providers() -> Providers:
+    return Providers()
+
+
+def make_worker(sessions: Sessions, providers: Providers) -> Worker:
+    return Worker(
+        sessions,
+        providers=providers,
+        poll_seconds=0.02,
+        flush_seconds=0.02,
+        heartbeat_seconds=0.05,
+    )
+
+
+@pytest.fixture
+async def worker(sessions: Sessions, providers: Providers) -> AsyncIterator[Worker]:
+    w = make_worker(sessions, providers)
+    task = asyncio.create_task(w.run_forever())
+    yield w
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
 
 
 async def start(client: AsyncClient, doc: dict[str, Any]) -> str:
@@ -73,8 +106,11 @@ async def events(
     return found
 
 
-async def test_a_run_streams_every_event_until_it_finishes(client: AsyncClient) -> None:
-    use_provider(FakeProvider(["Hello Ada"]))
+@pytest.mark.usefixtures("worker")
+async def test_a_run_streams_every_event_until_it_finishes(
+    client: AsyncClient, providers: Providers
+) -> None:
+    providers.registry = ProviderRegistry([FakeProvider(["Hello Ada"])])
     run_id = await start(client, three_nodes())
     found = await events(client, run_id)
     assert found[0]["type"] == "run_started"
@@ -87,22 +123,25 @@ async def test_a_run_streams_every_event_until_it_finishes(client: AsyncClient) 
     assert found[-1]["payload"]["status"] == "succeeded"
 
 
+@pytest.mark.usefixtures("worker")
 async def test_a_reconnect_gets_only_missed_events(client: AsyncClient) -> None:
-    use_provider(FakeProvider())
     run_id = await start(client, three_nodes())
     everything = await events(client, run_id)
     rest = await events(client, run_id, last_id=3)
     assert rest == everything[3:]
 
 
-async def test_a_run_can_be_cancelled(client: AsyncClient) -> None:
-    use_provider(FakeProvider([" ".join(["word"] * 200)], token_delay=0.05))
+@pytest.mark.usefixtures("worker")
+async def test_a_running_run_can_be_cancelled(client: AsyncClient, providers: Providers) -> None:
+    slow = FakeProvider([" ".join(["word"] * 200)], token_delay=0.05)
+    providers.registry = ProviderRegistry([slow])
     run_id = await start(client, three_nodes())
-    await asyncio.sleep(0.1)
+    await wait_for_status(client, run_id, "running")
     assert (await client.post(f"/api/runs/{run_id}/cancel")).status_code == 202
     found = await events(client, run_id)
     assert found[-1]["type"] == "run_finished"
     assert found[-1]["payload"]["status"] == "cancelled"
+    assert (await client.get(f"/api/runs/{run_id}")).json()["status"] == "cancelled"
 
 
 async def test_a_flow_that_cannot_run_is_refused(client: AsyncClient) -> None:
@@ -120,25 +159,144 @@ async def test_unknown_flows_and_runs_are_not_found(client: AsyncClient) -> None
     assert (await client.post("/api/flows/nope/runs")).status_code == 404
     assert (await client.get("/api/runs/nope/events")).status_code == 404
     assert (await client.post("/api/runs/nope/cancel")).status_code == 404
+    assert (await client.get("/api/runs/nope")).status_code == 404
+    assert (await client.get("/api/flows/nope/runs")).status_code == 404
 
 
-async def test_followers_wait_for_new_events_and_get_keepalives() -> None:
-    run = Run("r", "f")
+async def wait_for_status(client: AsyncClient, run_id: str, status: str) -> dict[str, Any]:
+    for _ in range(200):
+        run: dict[str, Any] = (await client.get(f"/api/runs/{run_id}")).json()
+        if run["status"] == status:
+            return run
+        await asyncio.sleep(0.02)
+    raise AssertionError(f"run {run_id} is {run['status']}, not {status}")
+
+
+async def test_a_run_waits_in_the_queue_until_a_worker_takes_it(
+    client: AsyncClient, sessions: Sessions, providers: Providers
+) -> None:
+    run_id = await start(client, three_nodes())
+    await asyncio.sleep(0.1)
+    assert (await client.get(f"/api/runs/{run_id}")).json()["status"] == "queued"
+
+    w = make_worker(sessions, providers)
+    task = asyncio.create_task(w.run_forever())
+    try:
+        found = await asyncio.wait_for(events(client, run_id), 5)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    assert found[-1]["payload"]["status"] == "succeeded"
+
+
+async def test_a_queued_run_can_be_cancelled_without_a_worker(client: AsyncClient) -> None:
+    run_id = await start(client, three_nodes())
+    assert (await client.post(f"/api/runs/{run_id}/cancel")).status_code == 202
+    found = await events(client, run_id)
+    assert [e["type"] for e in found] == ["run_finished"]
+    assert found[0]["payload"]["status"] == "cancelled"
+    assert (await client.get(f"/api/runs/{run_id}")).json()["status"] == "cancelled"
+
+
+@pytest.mark.usefixtures("worker")
+async def test_finished_runs_are_listed_with_their_totals_and_replay(
+    client: AsyncClient, providers: Providers
+) -> None:
+    providers.registry = ProviderRegistry([FakeProvider(["Hello Ada"])])
+    first = await start(client, three_nodes())
+    live = await events(client, first)
+    flow_id = (await client.get(f"/api/runs/{first}")).json()["flowId"]
+    second = (await client.post(f"/api/flows/{flow_id}/runs")).json()["runId"]
+    await events(client, second)
+
+    history = (await client.get(f"/api/flows/{flow_id}/runs")).json()
+    assert [r["id"] for r in history] == [second, first]
+    run = history[1]
+    assert run["status"] == "succeeded" and run["flowVersion"] == 1
+    assert run["tokensOut"] > 0 and run["durationMs"] is not None
+    assert run["startedAt"] and run["finishedAt"]
+    assert await events(client, first) == live
+
+
+async def test_old_runs_are_pruned(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(store, "KEEP_PER_FLOW", 2)
+    first = await start(client, three_nodes())
+    flow_id = (await client.get(f"/api/runs/{first}")).json()["flowId"]
+    for _ in range(3):
+        run_id = (await client.post(f"/api/flows/{flow_id}/runs")).json()["runId"]
+        await client.post(f"/api/runs/{run_id}/cancel")
+    last = (await client.post(f"/api/flows/{flow_id}/runs")).json()["runId"]
+    # Queuing a run prunes. Queued runs stay; of the three cancelled, the newest two stay.
+    history = (await client.get(f"/api/flows/{flow_id}/runs")).json()
+    assert [r["status"] for r in history] == ["queued", "cancelled", "cancelled", "queued"]
+    assert {history[0]["id"], history[-1]["id"]} == {last, first}
+
+
+async def test_a_run_whose_worker_died_is_ended(
+    client: AsyncClient, sessions: Sessions, providers: Providers
+) -> None:
+    run_id = await start(client, three_nodes())
+    async with sessions() as session:
+        run = await store.claim(session)
+        assert run is not None and run.id == run_id
+        run.heartbeat_at = datetime.now(UTC) - timedelta(minutes=5)
+        await session.merge(run)
+        await session.commit()
+
+    w = make_worker(sessions, providers)
+    task = asyncio.create_task(w.run_forever())
+    try:
+        found = await asyncio.wait_for(events(client, run_id), 5)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    assert found[-1]["type"] == "run_finished"
+    assert found[-1]["payload"]["status"] == "failed"
+    run_info = (await client.get(f"/api/runs/{run_id}")).json()
+    assert run_info["status"] == "failed"
+    assert run_info["error"].startswith("The worker stopped")
+
+
+async def test_two_workers_never_take_the_same_run(client: AsyncClient, sessions: Sessions) -> None:
+    run_id = await start(client, three_nodes())
+
+    async def claim() -> RunRow | None:
+        async with sessions() as session:
+            return await store.claim(session)
+
+    claimed = [r for r in await asyncio.gather(*(claim() for _ in range(4))) if r]
+    assert [r.id for r in claimed] == [run_id]
+
+
+@pytest.mark.usefixtures("worker")
+async def test_deleting_a_flow_mid_run_stops_the_run(
+    client: AsyncClient, providers: Providers, worker: Worker
+) -> None:
+    slow = FakeProvider([" ".join(["word"] * 200)], token_delay=0.05)
+    providers.registry = ProviderRegistry([slow])
+    run_id = await start(client, three_nodes())
+    run = await wait_for_status(client, run_id, "running")
+    assert (await client.delete(f"/api/flows/{run['flowId']}")).status_code == 204
+    for _ in range(100):
+        if not worker.active:
+            break
+        await asyncio.sleep(0.05)
+    assert not worker.active
+
+
+async def test_followers_get_keepalives_while_waiting(
+    client: AsyncClient, sessions: Sessions
+) -> None:
+    run_id = await start(client, three_nodes())
     seen: list[str | None] = []
 
-    async def follow() -> None:
-        async for event in run.follow(keepalive=0.02):
+    async def watch() -> None:
+        async for event in follow(sessions, run_id, keepalive=0.05, poll=0.01):
             seen.append(None if event is None else event.type)
 
-    task = asyncio.create_task(follow())
-    await asyncio.sleep(0.05)
-    assert None in seen and "run_started" not in seen
-
-    await run.record(RunEvent(run_id="r", seq=1, ts=0, type="run_started"))
-    run.finish()
-    await asyncio.wait_for(task, 1)
-    assert seen[-1] == "run_started"
-
-
-def teardown_module() -> None:
-    assert all(r.done for r in runs._runs.values())
+    task = asyncio.create_task(watch())
+    await asyncio.sleep(0.15)
+    assert None in seen
+    await client.post(f"/api/runs/{run_id}/cancel")
+    await asyncio.wait_for(task, 2)
+    assert seen[-1] == "run_finished"

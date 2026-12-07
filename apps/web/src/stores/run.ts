@@ -17,6 +17,8 @@ export interface RunSummary {
   durationMs: number;
   tokensIn: number;
   tokensOut: number;
+  /** Why the run itself failed, such as its worker stopping, when no node says. */
+  error?: string;
 }
 
 export interface RunState {
@@ -86,6 +88,7 @@ export function applyEvent(state: RunState, event: RunEvent): RunState {
           durationMs: num(p.durationMs),
           tokensIn: num(p.tokensIn),
           tokensOut: num(p.tokensOut),
+          ...(str(p.error) && { error: str(p.error) }),
         },
       };
     }

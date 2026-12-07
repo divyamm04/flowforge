@@ -20,6 +20,7 @@ export interface WireSchemas {
   ProviderInfo?: ProviderInfo;
   RunCreated?: RunCreated;
   RunEvent?: RunEvent;
+  RunSummary?: RunSummary;
   Size?: Size;
   ValidationIssue?: ValidationIssue;
   ValidationResult?: ValidationResult;
@@ -278,6 +279,23 @@ export interface RunEvent {
   payload: {
     [k: string]: JsonValue;
   };
+}
+/**
+ * A run as listed in a flow's history. Its events replay through /runs/{id}/events.
+ */
+export interface RunSummary {
+  id: string;
+  flowId: string;
+  flowVersion: number;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  error: string | null;
+  durationMs: number | null;
+  tokensIn: number;
+  tokensOut: number;
+  cost: number;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
 }
 /**
  * Something that stops a flow from running, pinned to a node or edge when possible.

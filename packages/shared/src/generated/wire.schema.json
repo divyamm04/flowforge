@@ -827,6 +827,121 @@
       "title": "RunEvent",
       "type": "object"
     },
+    "RunSummary": {
+      "additionalProperties": false,
+      "description": "A run as listed in a flow's history. Its events replay through /runs/{id}/events.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "flowId": {
+          "title": "Flowid",
+          "type": "string"
+        },
+        "flowVersion": {
+          "title": "Flowversion",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "cancelled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "durationMs": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Durationms"
+        },
+        "tokensIn": {
+          "default": 0,
+          "title": "Tokensin",
+          "type": "integer"
+        },
+        "tokensOut": {
+          "default": 0,
+          "title": "Tokensout",
+          "type": "integer"
+        },
+        "cost": {
+          "default": 0.0,
+          "title": "Cost",
+          "type": "number"
+        },
+        "createdAt": {
+          "format": "date-time",
+          "title": "Createdat",
+          "type": "string"
+        },
+        "startedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Startedat"
+        },
+        "finishedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finishedat"
+        }
+      },
+      "required": [
+        "id",
+        "flowId",
+        "flowVersion",
+        "status",
+        "error",
+        "durationMs",
+        "tokensIn",
+        "tokensOut",
+        "cost",
+        "createdAt",
+        "startedAt",
+        "finishedAt"
+      ],
+      "title": "RunSummary",
+      "type": "object"
+    },
     "Size": {
       "additionalProperties": false,
       "properties": {

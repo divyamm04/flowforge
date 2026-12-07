@@ -110,7 +110,7 @@ the hero canvas under the nav each frame and refracts that, and is plain frosted
 
 The engine takes its node registry, providers, clock, sleep function and event sink as arguments.
 Tests run real flows in milliseconds with fake backoff sleeps, the CLI runs flows from the
-terminal, and in 2b the worker wraps it with Redis and Postgres without changing it. See
+terminal, and the worker wraps it with the database without changing it. See
 `docs/engine.md`.
 
 ## Transient and permanent errors are different exceptions
@@ -125,15 +125,29 @@ Retries, backoff and timeout live in `settings` on each node, with defaults per 
 network nodes retry 3 times). They apply to every node the same way, so they stay out of each
 node's own config model.
 
-## Runs start inside the API until the worker exists
+## Runs are queued in the database and carried out by a worker
 
-`POST /api/flows/{id}/runs` runs the saved flow in the API process and keeps its events in memory.
-`GET /api/runs/{id}/events` streams them as server-sent events: everything so far, then new events
-until the run ends. The event `seq` is the SSE id, so a reconnecting browser sends `Last-Event-ID`
-and gets only what it missed. The editor saves before it runs, so the run matches the canvas.
-Runs end when the API restarts and only the latest 50 finished runs are kept. The 2b worker
-replaces this with Redis and Postgres behind the same two endpoints. Alternative: WebSockets, which
-need their own reconnect and replay logic, while EventSource does both.
+`POST /api/flows/{id}/runs` compiles the saved flow (a flow that cannot run gets a 422 at once) and
+stores a queued run holding a snapshot of it. A separate process, `python -m flowforge.worker`
+(`pnpm dev` starts one), claims queued runs, runs up to four at a time, and writes each run's
+events to `run_events` in batches every 100 ms. `GET /api/runs/{id}/events` streams those rows as
+server-sent events: everything so far, then new rows until `run_finished`. The event `seq` is the
+SSE id, so a reconnecting browser sends `Last-Event-ID` and gets only what it missed, and a
+finished run replays the same way, which is how the editor's run history shows a past run. The
+editor saves before it runs, so the run matches the canvas. Alternative: WebSockets, which need
+their own reconnect and replay logic, while EventSource does both.
+
+The database is the queue, not Redis. A worker claims a run with one conditional `UPDATE ...
+WHERE status = 'queued'`, so two workers never take the same run, and the same code works on
+SQLite for local use and on Postgres in Docker, with nothing else to install. The API polls for new
+events every 100 ms; Redis pub/sub or Postgres `LISTEN` can replace the polling if that becomes a
+cost. Redis is still in `docker-compose.yml` but unused. SQLite runs in WAL mode with a busy
+timeout, so the API and the worker can share the file.
+
+Restarting the API no longer ends runs. Stop sets a flag that the worker checks twice a second.
+A worker marks its runs alive every 5 seconds; any worker ends a run whose heartbeat is 30 seconds
+old as failed ("the worker stopped"), and does not start it again, because a half-finished run may
+already have called a webhook or stored documents. Each flow keeps its newest 50 finished runs.
 
 ## Network nodes refuse private addresses
 
@@ -156,7 +170,8 @@ mislabelled file is reported when it is added, not halfway through a run. PDF te
 `pypdf`; DOCX is read straight from its XML; TXT and Markdown are decoded as UTF-8, UTF-16 with a
 byte order mark, or cp1252. Files are capped at 20 MB, and the web server's proxy limit is raised
 to 25 MB so an oversized file gets the API's message. Files no flow uses are not cleaned up yet.
-Docker keeps them in the `uploads` volume. The 2b worker may move them to object storage.
+Docker keeps them in the `uploads` volume, shared by the API and the worker. Object storage would
+let workers run on other machines.
 
 ## Embeddings run locally; collections are files
 

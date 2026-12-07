@@ -248,6 +248,26 @@ class RunCreated(Wire):
     run_id: str
 
 
+RunState = Literal["queued", "running", "succeeded", "failed", "cancelled"]
+
+
+class RunSummary(Wire):
+    """A run as listed in a flow's history. Its events replay through /runs/{id}/events."""
+
+    id: str
+    flow_id: str
+    flow_version: int
+    status: RunState
+    error: str | None = None
+    duration_ms: int | None = None
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost: float = 0.0
+    created_at: UtcDatetime
+    started_at: UtcDatetime | None = None
+    finished_at: UtcDatetime | None = None
+
+
 class FlowVersionSummary(Wire):
     """A checkpoint in a flow's history. Versions are sparse: not every autosave is kept."""
 

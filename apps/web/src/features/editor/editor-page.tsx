@@ -202,6 +202,7 @@ function Editor({ flow }: { flow: Flow }) {
   return (
     <div className="flex h-dvh flex-col">
       <Toolbar
+        flowId={flow.id}
         status={status}
         onSave={save}
         onLayout={layout}

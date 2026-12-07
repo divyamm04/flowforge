@@ -33,6 +33,15 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
 
+  # Carries out the runs the API queues. Start more of these to run more flows at once.
+  worker:
+    build: ./apps/api
+    command: ["python", "-m", "flowforge.worker"]
+    environment:
+      FLOWFORGE_DATABASE_URL: postgresql+asyncpg://flowforge:flowforge@postgres:5432/flowforge
+    volumes: [uploads:/app/uploads, vectors:/app/vectors, models:/app/.models]
+    depends_on: [api]
+
   web:
     build:
       context: .

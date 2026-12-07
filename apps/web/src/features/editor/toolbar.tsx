@@ -15,6 +15,7 @@ import Link from "next/link";
 import { ThemeToggle } from "@/components/theme";
 import { isDirty, useEditor } from "@/stores/editor";
 import { isRunning, useRun } from "@/stores/run";
+import { RunHistory } from "./run-history";
 import type { SaveStatus } from "./saver";
 
 const ICON_BUTTON =
@@ -47,6 +48,7 @@ function StatusText({ status, onRetry }: { status: SaveStatus; onRetry: () => vo
 }
 
 export function Toolbar({
+  flowId,
   status,
   onSave,
   onLayout,
@@ -55,6 +57,7 @@ export function Toolbar({
   onRun,
   onStop,
 }: {
+  flowId: string;
   status: SaveStatus;
   onSave: () => void;
   onRun: () => void;
@@ -136,6 +139,7 @@ export function Toolbar({
         <Keyboard size={17} aria-hidden />
       </button>
       <ThemeToggle className={ICON_BUTTON} />
+      <RunHistory flowId={flowId} className={ICON_BUTTON} />
       <button
         onClick={onSave}
         disabled={status === "saving" || status === "conflict"}
