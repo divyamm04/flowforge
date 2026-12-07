@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     allow_private_urls: bool = False
     # Uploaded files and their extracted text. Defaults to apps/api/uploads, which git ignores.
     upload_dir: Path = ENV_FILE.parent / "uploads"
+    # Vector collections, and the embedding models downloaded on first use. Both git-ignored.
+    vector_dir: Path = ENV_FILE.parent / "vectors"
+    model_cache_dir: Path = ENV_FILE.parent / ".models"
 
     # Provider keys keep the names each provider documents, without the FLOWFORGE_ prefix.
     groq_api_key: SecretStr = Field(default=SecretStr(""), validation_alias="GROQ_API_KEY")

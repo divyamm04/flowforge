@@ -157,3 +157,18 @@ mislabelled file is reported when it is added, not halfway through a run. PDF te
 byte order mark, or cp1252. Files are capped at 20 MB, and the web server's proxy limit is raised
 to 25 MB so an oversized file gets the API's message. Files no flow uses are not cleaned up yet.
 Docker keeps them in the `uploads` volume. The 2b worker may move them to object storage.
+
+## Embeddings run locally; collections are files
+
+Embeddings use fastembed, which runs ONNX models on the CPU: about 300 MB of packages instead of
+PyTorch's 2 GB, no GPU and no API key. Four models are offered (MiniLM by default, 384 numbers per
+text); each downloads once to `apps/api/.models`. A collection is a float32 matrix of normalized
+vectors plus a JSON file of texts and metadata in `apps/api/vectors`, so search is one matrix
+product and needs no database extension. That stays quick up to tens of thousands of chunks;
+pgvector, already in the Docker image, is the next step past that. A document's id hashes its text
+and metadata, so re-running an ingest flow replaces chunks instead of duplicating them.
+
+Vector Search embeds the question with its own model setting, which must match the collection's;
+a different vector length is reported as a model mismatch. Its collection input is optional so a
+collection filled by an earlier run can be searched by name. Within one flow, connect Vector
+Upsert to Vector Search: an unconnected search does not wait for the upsert.

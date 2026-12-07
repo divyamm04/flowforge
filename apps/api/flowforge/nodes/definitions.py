@@ -11,6 +11,8 @@ from flowforge.schemas import NodeSettings
 
 # Calls to models and the network fail transiently, so they retry by default.
 NETWORK = NodeSettings(max_attempts=3, backoff_seconds=1.0, timeout_seconds=120)
+# Embedding runs on the CPU, and the first run downloads the model.
+LOCAL_MODEL = NodeSettings(timeout_seconds=600)
 
 
 class TextInputConfig(Config):
@@ -34,8 +36,21 @@ class LLMPromptConfig(LLMConfig):
     prompt: str = multiline("{{input}}", "Each {{variable}} becomes an input port.")
 
 
+# Local models run on this machine through fastembed; each downloads once on first use.
+EmbeddingModel = Literal[
+    "sentence-transformers/all-MiniLM-L6-v2",
+    "BAAI/bge-small-en-v1.5",
+    "BAAI/bge-base-en-v1.5",
+    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+]
+COLLECTION_NAME = r"^[A-Za-z0-9_-]{1,64}$"
+
+
 class EmbeddingsConfig(Config):
-    model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    model: EmbeddingModel = Field(
+        default="sentence-transformers/all-MiniLM-L6-v2",
+        description="Runs on this computer. The first run downloads the model (90-440 MB).",
+    )
 
 
 class ClassifierConfig(LLMConfig):
@@ -74,10 +89,23 @@ class TextSplitterConfig(Config):
 
 
 class VectorUpsertConfig(Config):
-    collection: str = "default"
+    collection: str = Field(
+        default="default",
+        pattern=COLLECTION_NAME,
+        description="Letters, digits, - and _. Storing the same text again replaces it.",
+    )
 
 
 class VectorSearchConfig(Config):
+    collection: str = Field(
+        default="default",
+        pattern=COLLECTION_NAME,
+        description="Used when nothing is connected to the collection input.",
+    )
+    model: EmbeddingModel = Field(
+        default="sentence-transformers/all-MiniLM-L6-v2",
+        description="Must be the model the collection was built with.",
+    )
     top_k: int = Field(default=4, ge=1, le=50, title="Results to return")
 
 
@@ -141,7 +169,7 @@ NODE_TYPES = [
            settings=NETWORK),
     define("embeddings", "ai", "Embeddings", "Turn documents into vectors", "Waypoints",
            EmbeddingsConfig, inputs=[port("documents", "document[]")],
-           outputs=[out("embeddings", "embedding[]")]),
+           outputs=[out("embeddings", "embedding[]")], settings=LOCAL_MODEL),
     define("classifier", "ai", "Classifier", "Pick one label for a text", "Tags",
            ClassifierConfig, inputs=[TEXT_IN], outputs=[out("label", "text")], settings=NETWORK),
     define("extractor", "ai", "Structured Extractor", "Extract JSON matching a schema", "Braces",
@@ -155,8 +183,9 @@ NODE_TYPES = [
            outputs=[out("collection", "collection")]),
     define("vector_search", "data", "Vector Search", "Find the closest documents to a query",
            "Search", VectorSearchConfig,
-           inputs=[port("query", "text"), port("collection", "collection")],
-           outputs=[out("documents", "document[]"), out("context", "text")]),
+           inputs=[port("query", "text"), port("collection", "collection", required=False)],
+           outputs=[out("documents", "document[]"), out("context", "text")],
+           settings=LOCAL_MODEL),
     define("merge", "data", "Merge", "Combine several values into one", "Merge", MergeConfig,
            inputs=[port("values", "any", multiple=True)],
            outputs=[out("list", "json"), out("text", "text")]),

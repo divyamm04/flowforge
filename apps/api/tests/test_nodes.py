@@ -40,9 +40,12 @@ def test_template_variables_become_ports() -> None:
     assert [p.name for p in ports] == ["context", "question"]
 
 
-def test_search_cannot_run_before_upsert() -> None:
+def test_search_reads_a_connected_collection_or_a_named_one() -> None:
+    # Optional, so a collection filled by an earlier run can be searched by name. Connecting it
+    # still makes a search wait for an upsert in the same flow.
     collection = next(p for p in REGISTRY["vector_search"].inputs if p.name == "collection")
-    assert collection.required
+    assert not collection.required
+    assert "collection" in REGISTRY["vector_search"].config_schema["properties"]
 
 
 def test_generated_schemas_are_current() -> None:

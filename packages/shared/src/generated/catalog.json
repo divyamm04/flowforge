@@ -350,6 +350,13 @@
         "properties": {
           "model": {
             "default": "sentence-transformers/all-MiniLM-L6-v2",
+            "description": "Runs on this computer. The first run downloads the model (90-440 MB).",
+            "enum": [
+              "sentence-transformers/all-MiniLM-L6-v2",
+              "BAAI/bge-small-en-v1.5",
+              "BAAI/bge-base-en-v1.5",
+              "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+            ],
             "title": "Model",
             "type": "string"
           }
@@ -363,7 +370,7 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
+        "timeoutSeconds": 600.0
       }
     },
     {
@@ -645,6 +652,8 @@
         "properties": {
           "collection": {
             "default": "default",
+            "description": "Letters, digits, - and _. Storing the same text again replaces it.",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
             "title": "Collection",
             "type": "string"
           }
@@ -680,7 +689,7 @@
           "name": "collection",
           "label": "Collection",
           "dataType": "collection",
-          "required": true,
+          "required": false,
           "multiple": false,
           "inner": false
         }
@@ -708,6 +717,25 @@
       "configSchema": {
         "additionalProperties": false,
         "properties": {
+          "collection": {
+            "default": "default",
+            "description": "Used when nothing is connected to the collection input.",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Collection",
+            "type": "string"
+          },
+          "model": {
+            "default": "sentence-transformers/all-MiniLM-L6-v2",
+            "description": "Must be the model the collection was built with.",
+            "enum": [
+              "sentence-transformers/all-MiniLM-L6-v2",
+              "BAAI/bge-small-en-v1.5",
+              "BAAI/bge-base-en-v1.5",
+              "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+            ],
+            "title": "Model",
+            "type": "string"
+          },
           "topK": {
             "default": 4,
             "maximum": 50,
@@ -720,12 +748,14 @@
         "type": "object"
       },
       "defaultConfig": {
+        "collection": "default",
+        "model": "sentence-transformers/all-MiniLM-L6-v2",
         "topK": 4
       },
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
+        "timeoutSeconds": 600.0
       }
     },
     {

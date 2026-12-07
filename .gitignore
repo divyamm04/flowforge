@@ -16,3 +16,5 @@ playwright-report/
 *.tsbuildinfo
 next-env.d.ts
 apps/api/uploads/
+apps/api/vectors/
+apps/api/.models/

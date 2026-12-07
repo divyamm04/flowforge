@@ -9,7 +9,7 @@ RUN pip install ".[postgres]"
 COPY alembic.ini ./
 COPY alembic ./alembic
 
-RUN useradd --create-home app && mkdir uploads && chown app uploads
+RUN useradd --create-home app && mkdir uploads vectors .models && chown app uploads vectors .models
 USER app
 EXPOSE 8000
 # Migrations run on start, so a fresh database is ready without a separate step.

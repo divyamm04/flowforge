@@ -1,6 +1,7 @@
 from httpx import AsyncClient
 
 from flowforge.engine.compile import compile_flow
+from flowforge.nodes.base import Config, define, out
 from tests.engine.helpers import flow, node, registry
 
 
@@ -60,8 +61,16 @@ def test_loop_edges_are_not_cycles_but_crossing_is_refused() -> None:
 
 
 def test_unknown_and_unimplemented_types() -> None:
-    found = codes([node("a", "nope"), node("b", "embeddings")], [])
-    assert ("unknown_type", "a") in found and ("not_implemented", "b") in found
+    todo = define(
+        "todo", "data", "Todo", "Not built yet", "Type", Config, outputs=[out("o", "any")]
+    )
+    known = registry()
+    known.add(todo, Config, None)
+    issues = compile_flow(flow([node("a", "nope"), node("b", "todo")], []), known).issues
+    assert [(i.code, i.node_id) for i in issues] == [
+        ("unknown_type", "a"),
+        ("not_implemented", "b"),
+    ]
 
 
 def test_single_inputs_take_one_edge() -> None:
