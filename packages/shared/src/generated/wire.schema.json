@@ -105,6 +105,13 @@
           "title": "Version",
           "type": "integer"
         },
+        "limits": {
+          "$ref": "#/$defs/RunLimits",
+          "default": {
+            "maxTokens": null,
+            "maxCost": null
+          }
+        },
         "createdAt": {
           "format": "date-time",
           "title": "Createdat",
@@ -125,6 +132,7 @@
         "viewport",
         "id",
         "version",
+        "limits",
         "createdAt",
         "updatedAt"
       ],
@@ -827,6 +835,47 @@
       "title": "RunEvent",
       "type": "object"
     },
+    "RunLimits": {
+      "additionalProperties": false,
+      "description": "A flow's own limits for each run. None uses the server's default (see Spending).",
+      "properties": {
+        "maxTokens": {
+          "anyOf": [
+            {
+              "maximum": 100000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maxtokens"
+        },
+        "maxCost": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 10000000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rupees",
+          "title": "Maxcost"
+        }
+      },
+      "required": [
+        "maxTokens",
+        "maxCost"
+      ],
+      "title": "RunLimits",
+      "type": "object"
+    },
     "RunSummary": {
       "additionalProperties": false,
       "description": "A run as listed in a flow's history. Its events replay through /runs/{id}/events.",
@@ -963,6 +1012,82 @@
         "height"
       ],
       "title": "Size",
+      "type": "object"
+    },
+    "Spending": {
+      "additionalProperties": false,
+      "description": "Spend in the last 24 hours, and the limits that apply. None means no limit.",
+      "properties": {
+        "tokens": {
+          "title": "Tokens",
+          "type": "integer"
+        },
+        "cost": {
+          "description": "Rupees",
+          "title": "Cost",
+          "type": "number"
+        },
+        "runs": {
+          "description": "Finished runs, including those of deleted flows",
+          "title": "Runs",
+          "type": "integer"
+        },
+        "dailyTokenLimit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dailytokenlimit"
+        },
+        "dailyCostLimit": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dailycostlimit"
+        },
+        "runTokenLimit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For flows that set no limit of their own",
+          "title": "Runtokenlimit"
+        },
+        "runCostLimit": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Runcostlimit"
+        }
+      },
+      "required": [
+        "tokens",
+        "cost",
+        "runs",
+        "dailyTokenLimit",
+        "dailyCostLimit",
+        "runTokenLimit",
+        "runCostLimit"
+      ],
+      "title": "Spending",
       "type": "object"
     },
     "ValidationIssue": {

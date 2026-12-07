@@ -1,12 +1,10 @@
 import asyncio
 import json
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from flowforge.api.runs import follow
 from flowforge.db import runs as store
@@ -14,9 +12,9 @@ from flowforge.db.models import RunRow
 from flowforge.providers.base import ProviderRegistry
 from flowforge.providers.fake import FakeProvider
 from flowforge.worker import Worker
+from tests.conftest import Providers, Sessions, make_worker
 
 LLM = {"provider": "fake", "model": "test"}
-Sessions = async_sessionmaker[AsyncSession]
 
 
 def three_nodes(prompt: str = "{{input}}") -> dict[str, Any]:
@@ -47,38 +45,6 @@ def three_nodes(prompt: str = "{{input}}") -> dict[str, Any]:
     }
 
 
-class Providers:
-    def __init__(self) -> None:
-        self.registry = ProviderRegistry([FakeProvider()])
-
-    def __call__(self) -> ProviderRegistry:
-        return self.registry
-
-
-@pytest.fixture
-def providers() -> Providers:
-    return Providers()
-
-
-def make_worker(sessions: Sessions, providers: Providers) -> Worker:
-    return Worker(
-        sessions,
-        providers=providers,
-        poll_seconds=0.02,
-        flush_seconds=0.02,
-        heartbeat_seconds=0.05,
-    )
-
-
-@pytest.fixture
-async def worker(sessions: Sessions, providers: Providers) -> AsyncIterator[Worker]:
-    w = make_worker(sessions, providers)
-    task = asyncio.create_task(w.run_forever())
-    yield w
-    task.cancel()
-    await asyncio.gather(task, return_exceptions=True)
-
-
 async def start(client: AsyncClient, doc: dict[str, Any]) -> str:
     created = await client.post("/api/flows", json=doc)
     assert created.status_code == 201, created.text
@@ -93,7 +59,10 @@ async def events(
     client: AsyncClient, run_id: str, last_id: int | None = None
 ) -> list[dict[str, Any]]:
     headers = {"Last-Event-ID": str(last_id)} if last_id is not None else {}
-    response = await client.get(f"/api/runs/{run_id}/events", headers=headers)
+    # A run that never finishes fails the test instead of hanging it.
+    response = await asyncio.wait_for(
+        client.get(f"/api/runs/{run_id}/events", headers=headers), timeout=20
+    )
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
     found = []
@@ -228,8 +197,9 @@ async def test_old_runs_are_pruned(client: AsyncClient, monkeypatch: pytest.Monk
     last = (await client.post(f"/api/flows/{flow_id}/runs")).json()["runId"]
     # Queuing a run prunes. Queued runs stay; of the three cancelled, the newest two stay.
     history = (await client.get(f"/api/flows/{flow_id}/runs")).json()
-    assert [r["status"] for r in history] == ["queued", "cancelled", "cancelled", "queued"]
-    assert {history[0]["id"], history[-1]["id"]} == {last, first}
+    # Runs queued in the same instant can share a timestamp, so their order is not checked.
+    assert sorted(r["status"] for r in history) == ["cancelled", "cancelled", "queued", "queued"]
+    assert {first, last} <= {r["id"] for r in history}
 
 
 async def test_a_run_whose_worker_died_is_ended(
@@ -300,3 +270,30 @@ async def test_followers_get_keepalives_while_waiting(
     await client.post(f"/api/runs/{run_id}/cancel")
     await asyncio.wait_for(task, 2)
     assert seen[-1] == "run_finished"
+
+
+async def test_a_run_is_cancelled_only_once(sessions: Sessions, providers: Providers) -> None:
+    """The cancel flag stays set while a run records its end; cancelling it again then would
+    interrupt that write and lose the run's last events."""
+    w = make_worker(sessions, providers)
+    cancels = 0
+
+    async def records_its_end() -> None:
+        nonlocal cancels
+        for _ in range(20):  # bounded, so a broken worker fails the test instead of hanging it
+            try:
+                await asyncio.sleep(0.1)
+            except asyncio.CancelledError:
+                cancels += 1
+                if cancels > 1:
+                    raise
+
+    task = asyncio.create_task(records_its_end())
+    w.active["r"] = task
+    await asyncio.sleep(0)
+    for _ in range(3):
+        w._cancel("r")
+        await asyncio.sleep(0)
+    assert cancels == 1 and not task.done()
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)

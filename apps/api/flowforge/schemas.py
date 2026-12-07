@@ -165,9 +165,17 @@ class FlowUpdate(FlowDocument):
     )
 
 
+class RunLimits(Wire):
+    """A flow's own limits for each run. None uses the server's default (see Spending)."""
+
+    max_tokens: int | None = Field(default=None, ge=1, le=100_000_000)
+    max_cost: float | None = Field(default=None, gt=0, le=10_000_000, description="Rupees")
+
+
 class Flow(FlowDocument):
     id: str
     version: int
+    limits: RunLimits = RunLimits()
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
@@ -246,6 +254,18 @@ class ProviderInfo(Wire):
 
 class RunCreated(Wire):
     run_id: str
+
+
+class Spending(Wire):
+    """Spend in the last 24 hours, and the limits that apply. None means no limit."""
+
+    tokens: int
+    cost: float = Field(description="Rupees")
+    runs: int = Field(description="Finished runs, including those of deleted flows")
+    daily_token_limit: int | None
+    daily_cost_limit: float | None
+    run_token_limit: int | None = Field(description="For flows that set no limit of their own")
+    run_cost_limit: float | None
 
 
 RunState = Literal["queued", "running", "succeeded", "failed", "cancelled"]

@@ -3,10 +3,12 @@
 import type { RunSummary } from "@flowforge/shared";
 import { useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { formatRupees } from "@/lib/money";
 import { isRunning, useRun } from "@/stores/run";
 import { replayRun } from "./runner";
+import { useDismiss } from "./use-dismiss";
 
 const STATUS: Record<RunSummary["status"], { label: string; className: string }> = {
   queued: { label: "Queued", className: "text-muted" },
@@ -21,7 +23,8 @@ export function describeRun(run: RunSummary): string {
   if (run.durationMs != null && run.status !== "queued")
     parts.push(`${(run.durationMs / 1000).toFixed(1)}s`);
   const tokens = run.tokensIn + run.tokensOut;
-  if (tokens) parts.push(`${tokens} tokens`);
+  if (tokens) parts.push(`${tokens.toLocaleString()} tokens`);
+  if (run.cost > 0) parts.push(formatRupees(run.cost));
   return parts.join(" · ");
 }
 
@@ -70,21 +73,8 @@ export function RunHistory({ flowId, className }: { flowId: string; className: s
   const running = useRun(isRunning);
   const root = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (
-        e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)
-      )
-        setOpen(false);
-    };
-    document.addEventListener("keydown", close);
-    document.addEventListener("pointerdown", close);
-    return () => {
-      document.removeEventListener("keydown", close);
-      document.removeEventListener("pointerdown", close);
-    };
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, root, close);
 
   return (
     <div ref={root} className="relative">

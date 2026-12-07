@@ -34,6 +34,8 @@ class FakeProvider:
         reply = self._replies[min(len(self.calls), len(self._replies)) - 1]
         text = reply(messages) if callable(reply) else reply
         words = text.split(" ")
+        if params.max_tokens is not None:
+            words = words[: params.max_tokens]  # one word is one token here
         for i, word in enumerate(words):
             if self._token_delay:
                 await asyncio.sleep(self._token_delay)

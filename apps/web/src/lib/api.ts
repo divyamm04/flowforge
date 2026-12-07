@@ -6,7 +6,9 @@ import type {
   FlowUpdate,
   ProviderInfo,
   RunCreated,
+  RunLimits,
   RunSummary,
+  Spending,
 } from "@flowforge/shared";
 
 export class ApiError extends Error {
@@ -58,6 +60,12 @@ export const api = {
   startRun: (flowId: string) =>
     request<RunCreated>(`/flows/${encodeURIComponent(flowId)}/runs`, { method: "POST" }),
   listRuns: (flowId: string) => request<RunSummary[]>(`/flows/${encodeURIComponent(flowId)}/runs`),
+  setLimits: (flowId: string, limits: RunLimits) =>
+    request<RunLimits>(`/flows/${encodeURIComponent(flowId)}/limits`, {
+      method: "PUT",
+      body: JSON.stringify(limits),
+    }),
+  getSpending: () => request<Spending>("/spending"),
   cancelRun: (runId: string) =>
     request<void>(`/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" }),
 };

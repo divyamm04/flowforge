@@ -17,7 +17,8 @@ pnpm dev
 
 `pnpm dev` applies database migrations, then starts the API, the worker that carries out runs, and
 the web app. Keep that terminal open while you use the app. Runs keep going when the API restarts,
-and each flow's recent runs are under the history button in the editor. Open http://localhost:3100 for the landing page and
+each flow's recent runs are under the history button in the editor, and the gauge button
+sets how many tokens a run may spend (100,000 unless changed; see `.env.example` for daily limits). Open http://localhost:3100 for the landing page and
 http://localhost:3100/flows for the editor. API docs are at http://localhost:8000/docs.
 
 ### With Docker

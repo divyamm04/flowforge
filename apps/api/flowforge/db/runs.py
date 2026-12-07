@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from flowforge.db.models import FlowRow, RunEventRow, RunRow
+from flowforge.db.models import FlowRow, RunEventRow, RunRow, SpendRow
 from flowforge.schemas import RunEvent
 
 KEEP_PER_FLOW = 50
@@ -20,7 +20,9 @@ def _now() -> datetime:
 
 
 async def create(session: AsyncSession, flow: FlowRow, snapshot: dict[str, Any]) -> RunRow:
-    row = RunRow(flow_id=flow.id, flow_version=flow.version, snapshot=snapshot)
+    row = RunRow(
+        flow_id=flow.id, flow_version=flow.version, snapshot=snapshot, limits=flow.limits or {}
+    )
     session.add(row)
     await session.flush()
     await _prune(session, flow.id)
@@ -154,9 +156,17 @@ async def append(session: AsyncSession, events: Sequence[RunEvent]) -> None:
     )
 
 
+SPEND_KEPT = timedelta(days=2)
+
+
 async def finish(
     session: AsyncSession, run_id: str, status: str, summary: dict[str, Any], error: str | None
 ) -> None:
+    tokens = int(summary.get("tokensIn") or 0) + int(summary.get("tokensOut") or 0)
+    cost = float(summary.get("cost") or 0.0)
+    session.add(SpendRow(run_id=run_id, tokens=tokens, cost=cost))
+    # Only the last day counts towards limits; two days leave room for clock differences.
+    await session.execute(delete(SpendRow).where(SpendRow.created_at < _now() - SPEND_KEPT))
     await session.execute(
         update(RunRow)
         .where(RunRow.id == run_id)

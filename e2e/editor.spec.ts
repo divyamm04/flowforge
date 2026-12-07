@@ -219,6 +219,21 @@ test("run a flow from the editor and see each node's result", async ({ page }) =
   await runs.first().click();
   await expect(output).toContainText("Hello from the run");
   await expect(llm).toContainText("The ollama provider is not set up");
+
+  // Per-run limits are kept with the flow and outlive a reload.
+  await page.getByRole("button", { name: "Run limits" }).click();
+  const limits = page.getByRole("dialog", { name: "Run limits" });
+  await expect(limits.getByText(/Last 24 hours: .* runs?/)).toBeVisible();
+  await limits.getByLabel("Most tokens per run").fill("2.5");
+  await limits.getByRole("button", { name: "Save limits" }).click();
+  await expect(limits.getByRole("alert")).toHaveText("Tokens must be a whole number above 0.");
+  await limits.getByLabel("Most tokens per run").fill("5000");
+  await limits.getByRole("button", { name: "Save limits" }).click();
+  await expect(page.getByText("Run limits saved")).toBeVisible();
+  await page.screenshot({ path: "test-results/run-limits.png" });
+  await page.reload();
+  await page.getByRole("button", { name: "Run limits" }).click();
+  await expect(page.getByLabel("Most tokens per run")).toHaveValue("5000");
 });
 
 test("pick an LLM provider and model from the lists", async ({ page }) => {

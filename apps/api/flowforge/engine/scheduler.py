@@ -22,7 +22,7 @@ from typing import Any, Literal
 
 from flowforge.engine.compile import CompiledFlow, RunEdge, RunNode
 from flowforge.engine.context import NodeContext, Usage
-from flowforge.engine.errors import NodeError, TransientError
+from flowforge.engine.errors import LimitReached, NodeError, TransientError
 from flowforge.engine.registry import NodeRegistry
 from flowforge.engine.values import coerce, preview, size_of
 from flowforge.providers.base import ProviderRegistry
@@ -41,10 +41,33 @@ MAX_BACKOFF_SECONDS = 30.0
 class EngineOptions:
     registry: NodeRegistry
     providers: ProviderRegistry
+    budget: "Budget" = field(default_factory=lambda: Budget())
     max_concurrency: int = 8
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
     random: Callable[[], float] = random.random
     clock: Callable[[], float] = time.time
+
+
+@dataclass(frozen=True)
+class Budget:
+    """Most a run may spend; None means no limit. The messages replace the default wording, for
+    limits that are not the run's own, such as a daily one."""
+
+    max_tokens: int | None = None
+    max_cost: float | None = None
+    tokens_message: str | None = None
+    cost_message: str | None = None
+
+    def tokens_reached(self) -> str:
+        return self.tokens_message or f"Stopped at this run's limit of {self.max_tokens:,} tokens"
+
+    def exceeded(self, usage: Usage) -> str | None:
+        tokens = usage.tokens_in + usage.tokens_out
+        if self.max_tokens is not None and tokens > self.max_tokens:
+            return self.tokens_reached()
+        if self.max_cost is not None and usage.cost > self.max_cost:
+            return self.cost_message or f"Stopped at this run's limit of ₹{self.max_cost:g}"
+        return None
 
 
 @dataclass
@@ -72,6 +95,8 @@ class _Engine:
         self.semaphore = asyncio.Semaphore(options.max_concurrency)
         self.seq = 0
         self.usage = Usage()
+        self.contexts: set[NodeContext] = set()
+        self.limit_error: str | None = None
         self.failed = False
 
     async def emit(
@@ -95,6 +120,34 @@ class _Engine:
             )
         )
 
+    def check_limits(self) -> None:
+        """Raises LimitReached when spend so far, with what running nodes have streamed, is past
+        the budget. Once reached, every later check fails too, so parallel nodes stop as well."""
+        if self.limit_error is None:
+            spent = Usage(self.usage.tokens_in, self.usage.tokens_out, self.usage.cost)
+            for ctx in self.contexts:
+                spent.tokens_in += ctx.reserved.tokens_in
+                spent.tokens_out += ctx.reserved.tokens_out
+                spent.cost += ctx.reserved.cost
+            self.limit_error = self.options.budget.exceeded(spent)
+        if self.limit_error is not None:
+            raise LimitReached(self.limit_error)
+
+    def tokens_left(self) -> int | None:
+        """Tokens the budget still allows, counting what running nodes have streamed."""
+        budget = self.options.budget.max_tokens
+        if budget is None:
+            return None
+        spent = self.usage.tokens_in + self.usage.tokens_out
+        spent += sum(c.reserved.tokens_in + c.reserved.tokens_out for c in self.contexts)
+        return max(0, budget - spent)
+
+    def reach_token_limit(self) -> LimitReached:
+        """For a reply the provider cut off at the tokens the budget had left."""
+        if self.limit_error is None:
+            self.limit_error = self.options.budget.tokens_reached()
+        return LimitReached(self.limit_error)
+
     def backoff(self, node: RunNode, attempt: int) -> float:
         """Exponential backoff with jitter, so parallel retries do not all arrive together."""
         base = min(MAX_BACKOFF_SECONDS, node.settings.backoff_seconds * 2.0 ** (attempt - 1))
@@ -109,6 +162,7 @@ class _Engine:
         attempts = node.settings.max_attempts
         for attempt in range(1, attempts + 1):
             ctx = NodeContext(self, node.id, attempt, iteration)
+            self.contexts.add(ctx)
             try:
                 # The slot is held only while working, never while waiting to retry.
                 async with self.semaphore:
@@ -146,9 +200,13 @@ class _Engine:
                 raise
             except Exception as exc:
                 logger.exception("node %s crashed", node.id)
+                self._add_usage(ctx.usage)
                 return await self._fail(
                     node, f"Unexpected {type(exc).__name__}: {exc}", attempt, extra
                 )
+            finally:
+                # Its estimate gives way to the usage the node reported (added above or below).
+                self.contexts.discard(ctx)
             self._add_usage(ctx.usage)
             await self.emit(
                 "node_succeeded",
@@ -227,6 +285,9 @@ class _Engine:
         self.usage.tokens_in += usage.tokens_in
         self.usage.tokens_out += usage.tokens_out
         self.usage.cost += usage.cost
+        # Real totals can pass an estimate that stayed under the limit; then nothing more starts.
+        if self.limit_error is None:
+            self.limit_error = self.options.budget.exceeded(self.usage)
 
 
 class _ScopeRun:
@@ -308,7 +369,7 @@ class _ScopeRun:
         if node.id in self.started:
             return
         self.started.add(node.id)
-        reason = self._skip_reason(node)
+        reason = "limit_reached" if self.engine.limit_error else self._skip_reason(node)
         if reason:
             await self.engine.emit("node_skipped", node_id=node.id, reason=reason, **self._extra)
             await self._finish(node, Outcome("skipped", reason=reason))
@@ -384,7 +445,8 @@ async def run_flow(
     status: RunStatus = "succeeded"
     try:
         await scope.run()
-        status = "failed" if engine.failed else "succeeded"
+        # A run cut short by its limit did not do all it was meant to, even if no node failed.
+        status = "failed" if engine.failed or engine.limit_error else "succeeded"
     except asyncio.CancelledError:
         status = "cancelled"
         raise
@@ -396,5 +458,6 @@ async def run_flow(
             tokensIn=engine.usage.tokens_in,
             tokensOut=engine.usage.tokens_out,
             cost=round(engine.usage.cost, 6),
+            **({"error": engine.limit_error} if engine.limit_error else {}),
         )
     return RunResult(status, scope.outcomes, engine.usage)

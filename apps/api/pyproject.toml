@@ -37,6 +37,8 @@ include = ["flowforge*"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# A test stuck for this long prints every thread's stack, so a hang in CI shows where it is.
+faulthandler_timeout = 60
 testpaths = ["tests"]
 
 [tool.ruff]

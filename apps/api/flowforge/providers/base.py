@@ -24,6 +24,8 @@ class Chunk:
     text: str = ""
     usage: Usage | None = None
     """Set once, on the last chunk, by providers that report usage."""
+    reasoning: str = ""
+    """A reasoning model's thinking: not part of the reply, but paid for like it."""
 
 
 @dataclass(frozen=True)

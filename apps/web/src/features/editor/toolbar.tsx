@@ -15,7 +15,9 @@ import Link from "next/link";
 import { ThemeToggle } from "@/components/theme";
 import { isDirty, useEditor } from "@/stores/editor";
 import { isRunning, useRun } from "@/stores/run";
+import type { RunLimits } from "@flowforge/shared";
 import { RunHistory } from "./run-history";
+import { RunLimitsMenu } from "./run-limits";
 import type { SaveStatus } from "./saver";
 
 const ICON_BUTTON =
@@ -49,6 +51,7 @@ function StatusText({ status, onRetry }: { status: SaveStatus; onRetry: () => vo
 
 export function Toolbar({
   flowId,
+  limits,
   status,
   onSave,
   onLayout,
@@ -58,6 +61,7 @@ export function Toolbar({
   onStop,
 }: {
   flowId: string;
+  limits: RunLimits;
   status: SaveStatus;
   onSave: () => void;
   onRun: () => void;
@@ -139,6 +143,7 @@ export function Toolbar({
         <Keyboard size={17} aria-hidden />
       </button>
       <ThemeToggle className={ICON_BUTTON} />
+      <RunLimitsMenu flowId={flowId} initial={limits} className={ICON_BUTTON} />
       <RunHistory flowId={flowId} className={ICON_BUTTON} />
       <button
         onClick={onSave}

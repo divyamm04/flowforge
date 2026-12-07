@@ -12,7 +12,7 @@ from flowforge.engine.compile import compile_flow
 from flowforge.engine.context import NodeContext
 from flowforge.engine.errors import NodeError, TransientError
 from flowforge.engine.registry import NodeRegistry, Outputs
-from flowforge.engine.scheduler import EngineOptions, RunResult, run_flow
+from flowforge.engine.scheduler import Budget, EngineOptions, RunResult, run_flow
 from flowforge.nodes.base import Config, define, out, port
 from flowforge.nodes.registry import default_registry
 from flowforge.providers.base import LLMProvider, ProviderRegistry
@@ -132,6 +132,7 @@ class Recorder:
 class Harness:
     providers: Sequence[LLMProvider] = ()
     max_concurrency: int = 8
+    budget: Budget = field(default_factory=Budget)
     sleeps: list[float] = field(default_factory=list)
     recorder: Recorder = field(default_factory=Recorder)
 
@@ -143,6 +144,7 @@ class Harness:
             registry=registry(),
             providers=ProviderRegistry(self.providers),
             max_concurrency=self.max_concurrency,
+            budget=self.budget,
             sleep=fake_sleep,
             random=lambda: 1.0,
         )

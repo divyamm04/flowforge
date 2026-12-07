@@ -4,3 +4,7 @@ class NodeError(Exception):
 
 class TransientError(Exception):
     """A failure worth retrying: rate limits, timeouts, server errors, dropped connections."""
+
+
+class LimitReached(NodeError):
+    """The run reached its token or cost limit. The node stops and no further nodes start."""

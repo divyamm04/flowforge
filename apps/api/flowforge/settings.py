@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     # Vector collections, and the embedding models downloaded on first use. Both git-ignored.
     vector_dir: Path = ENV_FILE.parent / "vectors"
     model_cache_dir: Path = ENV_FILE.parent / ".models"
+    # Spending limits. A flow can set its own per-run limits; these apply when it does not. The
+    # daily limits count every run in the last 24 hours. Unset means no limit. Costs are rupees.
+    run_token_limit: int | None = 100_000
+    run_cost_limit: float | None = None
+    daily_token_limit: int | None = None
+    daily_cost_limit: float | None = None
 
     # Provider keys keep the names each provider documents, without the FLOWFORGE_ prefix.
     groq_api_key: SecretStr = Field(default=SecretStr(""), validation_alias="GROQ_API_KEY")

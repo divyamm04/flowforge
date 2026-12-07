@@ -11,8 +11,9 @@ from flowforge.db import runs as store
 from flowforge.db.models import RunRow
 from flowforge.db.session import get_session, get_sessions
 from flowforge.engine.compile import compile_flow
+from flowforge.limits import daily_refusal, spending
 from flowforge.nodes.registry import default_registry
-from flowforge.schemas import FlowDocument, RunCreated, RunEvent, RunSummary
+from flowforge.schemas import FlowDocument, RunCreated, RunEvent, RunSummary, Spending
 
 router = APIRouter(tags=["runs"])
 REGISTRY = default_registry()
@@ -42,6 +43,8 @@ async def start_run(flow_id: str, session: Session) -> RunCreated:
         first, more = compiled.issues[0].message, len(compiled.issues) - 1
         extra = f" (and {more} more)" if more else ""
         raise HTTPException(422, f"This flow cannot run yet: {first}{extra}")
+    if refusal := daily_refusal(await spending(session)):
+        raise HTTPException(429, refusal)
     run = await store.create(session, row, doc.model_dump(mode="json", by_alias=True))
     return RunCreated(run_id=run.id)
 
@@ -55,6 +58,12 @@ async def list_runs(flow_id: str, session: Session) -> list[RunSummary]:
         RunSummary.model_validate(r, from_attributes=True)
         for r in await store.for_flow(session, flow_id)
     ]
+
+
+@router.get("/spending")
+async def get_spending(session: Session) -> Spending:
+    """Tokens and rupees spent by runs in the last 24 hours, and the limits that apply."""
+    return await spending(session)
 
 
 @router.get("/runs/{run_id}")

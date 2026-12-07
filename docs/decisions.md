@@ -149,6 +149,36 @@ A worker marks its runs alive every 5 seconds; any worker ends a run whose heart
 old as failed ("the worker stopped"), and does not start it again, because a half-finished run may
 already have called a webhook or stored documents. Each flow keeps its newest 50 finished runs.
 
+## A reply that stops without an ending is retried
+
+Gemini's OpenAI-compatible endpoint sometimes closes the connection partway through a streamed
+reply, sending neither a `finish_reason` nor `[DONE]` (about one call in three while testing). A
+stream that ends that way is now a `TransientError`, so the node retries instead of passing half
+an answer on as if it were whole. The tokens the cut-off attempt streamed still count towards the
+run's limits.
+
+## Spending limits stop a run as it streams
+
+Each run has a token limit and, optionally, a rupee limit: the flow's own (set from the gauge
+button in the editor, stored apart from the canvas so autosave and version history leave it
+alone) or else the server's (`FLOWFORGE_RUN_TOKEN_LIMIT`, 100,000 by default). Optional daily
+limits count every run in the last 24 hours; a run gets the tighter of its own limit and what is
+left of the day's, and once the day's is used up new runs are refused with a 429.
+
+The engine checks the limit while tokens stream, not only when a node finishes. Before a model
+call it counts the prompt's estimate (about four characters a token) and refuses the call if that
+would pass the limit; it then counts each streamed piece of the reply, so a long reply stops at the
+limit instead of after it, and passes what is left to the provider as `max_tokens`. That cap
+matters for reasoning models, whose thinking is paid for but is not always streamed. A reply cut
+off by the cap is unfinished, so its node fails rather than hand half an answer on. Once a limit is
+reached, running nodes stop at their next piece, nodes not yet started are skipped
+(`limit_reached`), and the run ends as failed with the reason in its `run_finished` event.
+
+Limits are estimates in two ways: the count can pass the limit by the one piece that crossed it,
+and the daily total only includes finished runs, so runs going at the same time can together pass
+the day's limit. Groq, Gemini and local models are used on free tiers, so their cost is ₹0 and
+only the token limits bite; prices for paid models go in `providers/pricing.py`.
+
 ## Network nodes refuse private addresses
 
 URL Fetch, HTTP Request and Webhook resolve the host first and refuse loopback, private,

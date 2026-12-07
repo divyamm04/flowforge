@@ -28,10 +28,11 @@ from flowforge.db.models import RunRow
 from flowforge.engine.compile import compile_flow
 from flowforge.engine.registry import NodeRegistry
 from flowforge.engine.scheduler import EngineOptions, run_flow
+from flowforge.limits import budget_for, spending
 from flowforge.nodes.registry import default_registry
 from flowforge.providers.base import ProviderRegistry
 from flowforge.providers.configured import configured_providers
-from flowforge.schemas import FlowDocument, RunEvent
+from flowforge.schemas import FlowDocument, RunEvent, RunLimits
 
 logger = logging.getLogger("flowforge.worker")
 
@@ -58,6 +59,7 @@ class Worker:
         self.heartbeat_seconds = heartbeat_seconds
         self.stale_after = stale_after
         self.active: dict[str, asyncio.Task[None]] = {}
+        self.cancelled: set[str] = set()
 
     async def run_forever(self) -> None:
         maintenance = asyncio.create_task(self._maintain())
@@ -73,8 +75,8 @@ class Worker:
     async def stop(self) -> None:
         """Cancels the runs in progress; each records that it was cancelled."""
         tasks = list(self.active.values())
-        for task in tasks:
-            task.cancel()
+        for run_id in list(self.active):
+            self._cancel(run_id)
         await asyncio.gather(*tasks, return_exceptions=True)
 
     async def _claim_while_free(self) -> bool:
@@ -97,6 +99,15 @@ class Worker:
 
     def _done(self, run_id: str, _: "asyncio.Task[None]") -> None:
         self.active.pop(run_id, None)
+        self.cancelled.discard(run_id)
+
+    def _cancel(self, run_id: str) -> None:
+        """Cancels a run once. The flag stays set while the run records its end, and a second
+        cancel then would interrupt that write and lose the run's last events."""
+        task = self.active.get(run_id)
+        if task is not None and run_id not in self.cancelled:
+            self.cancelled.add(run_id)
+            task.cancel()
 
     async def _maintain(self) -> None:
         """Beats for this worker's runs, cancels those asked to stop and ends abandoned ones.
@@ -107,8 +118,7 @@ class Worker:
             try:
                 async with self.sessions() as session:
                     for run_id in await store.beat(session, list(self.active)):
-                        if task := self.active.get(run_id):
-                            task.cancel()
+                        self._cancel(run_id)
                     if since_beat >= self.heartbeat_seconds:
                         since_beat = 0
                         for run_id in await store.fail_stale(session, self.stale_after):
@@ -154,13 +164,11 @@ class Worker:
                     except IntegrityError:
                         logger.info("run %s was deleted with its flow; stopping it", run.id)
                         pending.clear()
-                        if runner:
-                            runner.cancel()
+                        self._cancel(run.id)
                         return
                     except Exception:
                         logger.exception("could not record events of %s", run.id)
 
-        runner = asyncio.current_task()
         flusher = asyncio.create_task(flush_often())
         try:
             await self._run(run, sink)
@@ -191,7 +199,10 @@ class Worker:
             message = compiled.issues[0].message
             await sink(_finished(run.id, 1, "failed", f"This flow cannot run: {message}"))
             return
-        options = EngineOptions(registry=self.registry, providers=self.providers())
+        async with self.sessions() as session:
+            spent = await spending(session)
+        budget = budget_for(RunLimits.model_validate(run.limits or {}), spent)
+        options = EngineOptions(registry=self.registry, providers=self.providers(), budget=budget)
         await run_flow(compiled.flow, run_id=run.id, sink=sink, options=options)
 
 

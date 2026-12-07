@@ -63,23 +63,34 @@ class OpenAICompatibleProvider:
                     await response.aread()
                     raise self._status_error(response, model)
                 usage: Usage | None = None
+                ended = False
                 async for line in response.aiter_lines():
                     if not line.startswith("data:"):
                         continue
                     data = line[5:].strip()
                     if data == "[DONE]":
+                        ended = True
                         break
                     event = json.loads(data)
                     if "error" in event:
                         raise TransientError(f"{self.name}: {error_message(event)}")
                     for choice in event.get("choices") or []:
-                        text = (choice.get("delta") or {}).get("content")
-                        if text:
+                        ended = ended or bool(choice.get("finish_reason"))
+                        delta = choice.get("delta") or {}
+                        if text := delta.get("content"):
                             yield Chunk(text=text)
+                        # Groq calls it reasoning; DeepSeek-style servers reasoning_content.
+                        if thought := delta.get("reasoning") or delta.get("reasoning_content"):
+                            yield Chunk(reasoning=thought)
                     # Groq sends usage once at the end; Gemini sends a running total on each chunk.
                     raw = event.get("usage") or (event.get("x_groq") or {}).get("usage")
                     if raw:
                         usage = Usage(raw.get("prompt_tokens", 0), raw.get("completion_tokens", 0))
+                # Gemini sometimes closes the connection partway through a reply, with neither a
+                # finish reason nor [DONE]. Passing on half a reply as finished would be worse
+                # than trying again.
+                if not ended:
+                    raise TransientError(f"{self.name} stopped sending the reply partway")
                 if usage is not None:
                     yield Chunk(usage=usage)
         except httpx.TimeoutException:

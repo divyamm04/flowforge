@@ -27,6 +27,7 @@ class FlowRow(Base):
     nodes: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     edges: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     frames: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
+    limits: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     viewport: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     version: Mapped[int] = mapped_column(default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -54,6 +55,8 @@ class RunRow(Base):
     flow_version: Mapped[int]
     status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSON)
+    # The flow's limits when it was queued, so a run keeps the limits it started with.
+    limits: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
     error: Mapped[str | None] = mapped_column(Text, default=None)
     duration_ms: Mapped[int | None] = mapped_column(default=None)
@@ -64,6 +67,19 @@ class RunRow(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+
+class SpendRow(Base):
+    """What one finished run spent. Kept apart from runs, so deleting a flow or pruning its old
+    runs does not hide spend from the daily limits."""
+
+    __tablename__ = "spend"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(String(32))
+    tokens: Mapped[int]
+    cost: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
 
 class RunEventRow(Base):

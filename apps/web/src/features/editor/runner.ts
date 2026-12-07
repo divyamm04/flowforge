@@ -17,7 +17,8 @@ function describe(state: RunState): string {
   if (state.status === "succeeded") return `Run finished in ${seconds}s${usage}`;
   if (state.status === "cancelled") return "Run stopped";
   const failed = Object.values(state.nodes).filter((n) => n.status === "failed").length;
-  if (!failed && state.summary?.error) return `Run failed: ${state.summary.error}`;
+  // A run-level reason, such as a spending limit or a stopped worker, says more than a count.
+  if (state.summary?.error) return `Run failed: ${state.summary.error}`;
   return `Run failed: ${failed === 1 ? "1 node" : `${failed} nodes`} failed. See the red nodes.`;
 }
 

@@ -1,3 +1,4 @@
+import asyncio
 import os
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -9,6 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from flowforge.db.models import Base
 from flowforge.db.session import get_session, get_sessions, make_engine
 from flowforge.main import app
+from flowforge.providers.base import ProviderRegistry
+from flowforge.providers.fake import FakeProvider
+from flowforge.worker import Worker
+
+Sessions = async_sessionmaker[AsyncSession]
 
 
 @pytest.fixture
@@ -39,3 +45,35 @@ async def client(sessions: async_sessionmaker[AsyncSession]) -> AsyncIterator[As
     async with AsyncClient(transport=ASGITransport(app), base_url="http://test") as c:
         yield c
     app.dependency_overrides.clear()
+
+
+class Providers:
+    def __init__(self) -> None:
+        self.registry = ProviderRegistry([FakeProvider()])
+
+    def __call__(self) -> ProviderRegistry:
+        return self.registry
+
+
+@pytest.fixture
+def providers() -> Providers:
+    return Providers()
+
+
+def make_worker(sessions: Sessions, providers: Providers) -> Worker:
+    return Worker(
+        sessions,
+        providers=providers,
+        poll_seconds=0.02,
+        flush_seconds=0.02,
+        heartbeat_seconds=0.05,
+    )
+
+
+@pytest.fixture
+async def worker(sessions: Sessions, providers: Providers) -> AsyncIterator[Worker]:
+    w = make_worker(sessions, providers)
+    task = asyncio.create_task(w.run_forever())
+    yield w
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)

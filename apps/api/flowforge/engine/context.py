@@ -26,6 +26,8 @@ class NodeContext:
         self.attempt = attempt
         self.iteration = iteration
         self.usage = Usage()
+        # Estimated spend not yet in `usage`, counted against the run's limits while it streams.
+        self.reserved = Usage()
         self._buffer: list[str] = []
         self._streamed = 0
         self._last_flush = time.monotonic()
@@ -56,6 +58,23 @@ class NodeContext:
         self.usage.tokens_in += tokens_in
         self.usage.tokens_out += tokens_out
         self.usage.cost += cost
+
+    def reserve(self, tokens_in: int = 0, tokens_out: int = 0, cost: float = 0.0) -> None:
+        """Counts spend as it happens, before the provider reports the real totals, and raises
+        LimitReached once the run would pass its limit. Call it before a model call with the
+        prompt's estimate, and for each streamed piece of the reply."""
+        self.reserved.tokens_in += tokens_in
+        self.reserved.tokens_out += tokens_out
+        self.reserved.cost += cost
+        self._engine.check_limits()
+
+    def tokens_left(self) -> int | None:
+        """What the run's token limit still allows, or None when it has none. Pass it to the
+        provider as the reply's maximum, so the provider stops where the limit is."""
+        return self._engine.tokens_left()
+
+    def token_limit_reached(self) -> Exception:
+        return self._engine.reach_token_limit()
 
     async def _emit(self, type_: Any, **payload: Any) -> None:
         if self.iteration is not None:

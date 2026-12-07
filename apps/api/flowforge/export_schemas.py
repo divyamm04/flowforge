@@ -26,6 +26,8 @@ MODELS: list[type[BaseModel]] = [
     schemas.RunEvent,
     schemas.RunCreated,
     schemas.RunSummary,
+    schemas.RunLimits,
+    schemas.Spending,
     schemas.ProviderInfo,
     schemas.FileInfo,
 ]

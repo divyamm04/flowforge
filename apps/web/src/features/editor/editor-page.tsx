@@ -203,6 +203,7 @@ function Editor({ flow }: { flow: Flow }) {
     <div className="flex h-dvh flex-col">
       <Toolbar
         flowId={flow.id}
+        limits={flow.limits}
         status={status}
         onSave={save}
         onLayout={layout}

@@ -7,7 +7,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 from flowforge.engine.context import NodeContext
-from flowforge.engine.errors import NodeError
+from flowforge.engine.errors import LimitReached, NodeError, TransientError
 from flowforge.engine.registry import Outputs
 from flowforge.nodes.base import LLMConfig
 from flowforge.nodes.definitions import ClassifierConfig, ExtractorConfig, LLMPromptConfig
@@ -19,22 +19,51 @@ from flowforge.providers.pricing import cost_inr, estimate_tokens
 async def complete(
     ctx: NodeContext, cfg: LLMConfig, messages: Sequence[Message], *, json_mode: bool = False
 ) -> str:
-    """Streams a reply, sending tokens to the canvas as they arrive, and records usage."""
+    """Streams a reply, sending tokens to the canvas as they arrive, and records usage. Spend is
+    counted against the run's limits as it streams, so a long reply stops at the limit."""
     provider = ctx.providers.get(cfg.provider)
-    params = GenerationParams(temperature=cfg.temperature, json_mode=json_mode)
+
+    def cost(tokens_in: int, tokens_out: int) -> float:
+        return cost_inr(cfg.provider, cfg.model, Usage(tokens_in, tokens_out))
+
+    sent = estimate_tokens(" ".join(m.content for m in messages))
+    received = 0
+    # Checked before calling, so a run already at its limit spends nothing more.
+    ctx.reserve(sent, 0, cost(sent, 0))
+    # The provider stops the reply where the limit is. That also covers a reasoning model's
+    # thinking, which some providers do not stream.
+    cap = ctx.tokens_left()
+    params = GenerationParams(
+        temperature=cfg.temperature,
+        json_mode=json_mode,
+        max_tokens=None if cap is None else max(1, cap),
+    )
     parts: list[str] = []
     usage = None
-    async for chunk in provider.stream(messages, cfg.model, params):
-        if chunk.text:
-            parts.append(chunk.text)
-            await ctx.token(chunk.text)
-        if chunk.usage:
-            usage = chunk.usage
+    try:
+        async for chunk in provider.stream(messages, cfg.model, params):
+            if chunk.text:
+                parts.append(chunk.text)
+                await ctx.token(chunk.text)
+            if chunk.text or chunk.reasoning:
+                more = estimate_tokens(chunk.text or chunk.reasoning)
+                received += more
+                ctx.reserve(0, more, cost(sent, received) - cost(sent, received - more))
+            if chunk.usage:
+                usage = chunk.usage
+    except (LimitReached, TransientError) as e:
+        # A reply cut short has no totals from the provider, so the estimate stands. A call
+        # refused before any reply (a rate limit, say) spent nothing.
+        if received or isinstance(e, LimitReached):
+            ctx.add_usage(sent, received, cost(sent, received))
+        raise
     text = "".join(parts)
     if usage is None:
-        prompt = " ".join(m.content for m in messages)
-        usage = Usage(estimate_tokens(prompt), estimate_tokens(text))
+        usage = Usage(sent, estimate_tokens(text))
     ctx.add_usage(usage.input_tokens, usage.output_tokens, cost_inr(cfg.provider, cfg.model, usage))
+    if cap is not None and usage.output_tokens >= cap:
+        # Cut off by the limit, so the reply is unfinished: stop rather than pass it on.
+        raise ctx.token_limit_reached()
     return text
 
 

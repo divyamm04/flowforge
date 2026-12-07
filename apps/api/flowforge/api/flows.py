@@ -14,6 +14,7 @@ from flowforge.schemas import (
     FlowSummary,
     FlowUpdate,
     FlowVersionSummary,
+    RunLimits,
     ValidationResult,
 )
 
@@ -59,6 +60,16 @@ async def save_flow(flow_id: str, doc: FlowUpdate, session: Session) -> Flow:
     if row is None:
         raise HTTPException(404, "Flow not found")
     return Flow.model_validate(row)
+
+
+@router.put("/{flow_id}/limits")
+async def set_limits(flow_id: str, limits: RunLimits, session: Session) -> RunLimits:
+    """Sets the flow's own per-run limits. They are not part of the canvas, so saving the flow
+    and its version history leave them alone."""
+    row = await _require(session, flow_id)
+    row.limits = limits.model_dump(mode="json", by_alias=True)
+    await session.commit()
+    return limits
 
 
 @router.delete("/{flow_id}", status_code=204)

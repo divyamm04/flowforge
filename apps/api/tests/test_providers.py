@@ -146,3 +146,41 @@ def test_only_providers_with_keys_are_registered() -> None:
     assert registry.get("groq").name == "groq"
     with pytest.raises(NodeError, match="Add GEMINI_API_KEY"):
         registry.get("gemini")
+
+
+async def test_reasoning_is_kept_apart_from_the_reply_and_replies_can_be_capped() -> None:
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        body = sse(
+            {"choices": [{"delta": {"reasoning": "The user wants a greeting."}}]},
+            {"choices": [{"delta": {"reasoning_content": " Keep it short."}}]},
+            {"choices": [{"delta": {"content": "Hi!"}}]},
+        )
+        return httpx.Response(200, content=body)
+
+    params = GenerationParams(max_tokens=50)
+    chunks = [c async for c in provider(handler).stream(MESSAGES, "some-model", params)]
+    assert "".join(c.text for c in chunks) == "Hi!"
+    assert "".join(c.reasoning for c in chunks) == "The user wants a greeting. Keep it short."
+    assert json.loads(sent[0].content)["max_tokens"] == 50
+
+
+async def test_a_reply_cut_off_partway_is_retried_not_passed_on() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        # No finish reason and no [DONE]: the server closed the connection mid-reply.
+        cut = f"data: {json.dumps({'choices': [{'delta': {'content': 'Rivers are'}}]})}\n\n"
+        return httpx.Response(200, content=cut.encode())
+
+    with pytest.raises(TransientError, match="stopped sending the reply partway"):
+        await collect(provider(handler, name="gemini"))
+
+
+async def test_a_finish_reason_without_done_is_a_complete_reply() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        event = {"choices": [{"delta": {"content": "Hi"}, "finish_reason": "stop"}]}
+        return httpx.Response(200, content=f"data: {json.dumps(event)}\n\n".encode())
+
+    chunks = await collect(provider(handler))
+    assert "".join(c.text for c in chunks) == "Hi"

@@ -11,7 +11,7 @@ import { FileField } from "./file-field";
 import { modelFor, useProviders } from "./providers";
 import { describeFields, parseJson, parseNumber, type FieldSpec } from "./schema-form";
 
-const INPUT =
+export const INPUT =
   "w-full rounded-md border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-accent";
 
 type FieldProps<K extends FieldSpec["kind"]> = {

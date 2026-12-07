@@ -20,8 +20,10 @@ export interface WireSchemas {
   ProviderInfo?: ProviderInfo;
   RunCreated?: RunCreated;
   RunEvent?: RunEvent;
+  RunLimits?: RunLimits;
   RunSummary?: RunSummary;
   Size?: Size;
+  Spending?: Spending;
   ValidationIssue?: ValidationIssue;
   ValidationResult?: ValidationResult;
   Viewport?: Viewport;
@@ -59,6 +61,7 @@ export interface Flow {
   viewport: Viewport;
   id: string;
   version: number;
+  limits: RunLimits;
   createdAt: string;
   updatedAt: string;
 }
@@ -134,6 +137,16 @@ export interface Viewport {
   x: number;
   y: number;
   zoom: number;
+}
+/**
+ * A flow's own limits for each run. None uses the server's default (see Spending).
+ */
+export interface RunLimits {
+  maxTokens: number | null;
+  /**
+   * Rupees
+   */
+  maxCost: number | null;
 }
 /**
  * A flow as edited. Drafts may be incomplete, so only referential integrity is enforced.
@@ -296,6 +309,27 @@ export interface RunSummary {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+}
+/**
+ * Spend in the last 24 hours, and the limits that apply. None means no limit.
+ */
+export interface Spending {
+  tokens: number;
+  /**
+   * Rupees
+   */
+  cost: number;
+  /**
+   * Finished runs, including those of deleted flows
+   */
+  runs: number;
+  dailyTokenLimit: number | null;
+  dailyCostLimit: number | null;
+  /**
+   * For flows that set no limit of their own
+   */
+  runTokenLimit: number | null;
+  runCostLimit: number | null;
 }
 /**
  * Something that stops a flow from running, pinned to a node or edge when possible.

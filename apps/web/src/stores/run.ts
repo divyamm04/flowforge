@@ -35,6 +35,7 @@ export const IDLE: RunState = { runId: null, status: null, nodes: {}, summary: n
 const SKIP_REASONS: Record<string, string> = {
   upstream_failed: "Skipped: an earlier node failed",
   branch_not_taken: "Skipped: this branch was not taken",
+  limit_reached: "Skipped: the run reached its spending limit",
 };
 
 const num = (value: unknown) => (typeof value === "number" ? value : 0);
