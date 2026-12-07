@@ -1,5 +1,52 @@
 {
   "$defs": {
+    "FileInfo": {
+      "additionalProperties": false,
+      "description": "An uploaded file. Its text was extracted at upload; `chars` counts it.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "contentType": {
+          "title": "Contenttype",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "chars": {
+          "title": "Chars",
+          "type": "integer"
+        },
+        "preview": {
+          "description": "The start of the extracted text",
+          "title": "Preview",
+          "type": "string"
+        },
+        "createdAt": {
+          "format": "date-time",
+          "title": "Createdat",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "contentType",
+        "size",
+        "chars",
+        "preview",
+        "createdAt"
+      ],
+      "title": "FileInfo",
+      "type": "object"
+    },
     "Flow": {
       "additionalProperties": false,
       "properties": {

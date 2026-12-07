@@ -145,3 +145,15 @@ development. Responses stop at 5 MB. HTTP Request passes 4xx answers on through 
 output, so a flow can branch on them, while 429 and 5xx are retried like other transient errors.
 The check resolves the name before connecting, so a host that changes its DNS answer in between
 (DNS rebinding) is not caught yet; pinning the resolved address would close that gap.
+
+## Uploaded files live on disk, with text extracted at upload
+
+`POST /api/files?name=…` takes the file as the raw request body (no multipart parser needed) and
+stores three things in `apps/api/uploads`: the original, the extracted text and its metadata. The
+File Upload node keeps only the file id and reads the stored text, so a run does no parsing.
+Extracting at upload means a scanned PDF (no text layer; OCR is not done yet), a locked PDF or a
+mislabelled file is reported when it is added, not halfway through a run. PDF text comes from
+`pypdf`; DOCX is read straight from its XML; TXT and Markdown are decoded as UTF-8, UTF-16 with a
+byte order mark, or cp1252. Files are capped at 20 MB, and the web server's proxy limit is raised
+to 25 MB so an oversized file gets the API's message. Files no flow uses are not cleaned up yet.
+Docker keeps them in the `uploads` volume. The 2b worker may move them to object storage.

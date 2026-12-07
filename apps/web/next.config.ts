@@ -9,6 +9,11 @@ const config: NextConfig = {
   outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
   devIndicators: false,
   transpilePackages: ["@flowforge/shared"],
+  experimental: {
+    // Requests to /api pass through this server, which otherwise cuts bodies at 10 MB. Uploads
+    // may be 20 MB; a little more lets the API answer an oversized one with its own message.
+    proxyClientMaxBodySize: "25mb",
+  },
   rewrites: async () => [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }],
 };
 

@@ -5,6 +5,7 @@ import { Handle, NodeResizer, Position, useNodeConnections, type NodeProps } fro
 import { CircleCheck, CircleMinus, CircleX, LoaderCircle, RotateCw } from "lucide-react";
 import { memo, type CSSProperties } from "react";
 import type { FlowCanvasNode, FlowNodeData } from "@/stores/document";
+import { useFileInfo } from "@/features/editor/file-field";
 import { useRun, type NodeRun, type NodeRunStatus } from "@/stores/run";
 import { categoryColor, portColor } from "./appearance";
 import { FALLBACK_ICON, ICONS } from "./icons";
@@ -49,7 +50,9 @@ function summary(data: FlowNodeData): string | null {
 function Header({ nodeType, data }: { nodeType: NodeType; data: FlowNodeData }) {
   const Icon = ICONS[nodeType.icon] ?? FALLBACK_ICON;
   const color = categoryColor(nodeType.category);
-  const detail = summary(data);
+  const fileId = typeof data.config.fileId === "string" ? data.config.fileId : null;
+  const file = useFileInfo(fileId);
+  const detail = summary(data) ?? file.data?.name ?? null;
   return (
     <div className="flex items-center gap-3 border-b border-line px-3 py-2.5">
       <span

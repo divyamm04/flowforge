@@ -277,3 +277,50 @@ test("pick an LLM provider and model from the lists", async ({ page }) => {
   await expect(model).toHaveValue("gemini-2.5-flash");
   await page.screenshot({ path: "test-results/models.png" });
 });
+
+test("upload a file and run a flow that reads it", async ({ page }) => {
+  await page.goto("/flows");
+  await page.getByRole("button", { name: "New flow" }).click();
+  await page.getByLabel("Flow name").fill(`E2E file ${Date.now()}`);
+  const canvas = page.locator(".react-flow");
+  const library = page.getByLabel("Node library");
+  await library
+    .getByRole("button", { name: "File Upload", exact: true })
+    .dragTo(canvas, { targetPosition: { x: 80, y: 120 } });
+  await library
+    .getByRole("button", { name: "Text Output", exact: true })
+    .dragTo(canvas, { targetPosition: { x: 480, y: 120 } });
+  await port(page, "File Upload", "text", "source").dragTo(
+    port(page, "Text Output", "text", "target"),
+  );
+
+  await page.locator(".react-flow__node", { hasText: "File Upload" }).click();
+  await page.getByLabel("File", { exact: true }).setInputFiles({
+    name: "minutes.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("# Meeting minutes\n\nWe agreed to ship on Friday."),
+  });
+  const settings = page.getByLabel("Node settings");
+  await expect(settings).toContainText("minutes.md");
+  await expect(settings).toContainText("We agreed to ship on Friday.");
+  await expect(page.locator(".react-flow__node", { hasText: "File Upload" })).toContainText(
+    "minutes.md",
+  );
+
+  // A file with no text is refused with the reason.
+  await settings.getByRole("button", { name: "Replace" }).click();
+  await page.getByLabel("File", { exact: true }).setInputFiles({
+    name: "photo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("not text"),
+  });
+  await expect(settings.getByRole("alert")).toHaveText(
+    "photo.png is not a PDF, DOCX, TXT or Markdown file",
+  );
+  await expect(settings).toContainText("minutes.md");
+
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  const output = page.locator(".react-flow__node", { hasText: "Text Output" });
+  await expect(output).toContainText("We agreed to ship on Friday.");
+  await expect(page.getByText(/Run finished in/)).toBeVisible();
+});

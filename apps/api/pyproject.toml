@@ -12,6 +12,7 @@ dependencies = [
   "alembic>=1.13",
   "jsonschema>=4.23",
   "httpx>=0.27",
+  "pypdf>=6.0",
 ]
 
 [project.optional-dependencies]

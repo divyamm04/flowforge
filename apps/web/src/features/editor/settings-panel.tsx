@@ -7,6 +7,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { categoryColor } from "@/features/nodes/appearance";
 import { FALLBACK_ICON, ICONS } from "@/features/nodes/icons";
 import { useEditor } from "@/stores/editor";
+import { FileField } from "./file-field";
 import { modelFor, useProviders } from "./providers";
 import { describeFields, parseJson, parseNumber, type FieldSpec } from "./schema-form";
 
@@ -269,16 +270,11 @@ function ConfigField({
       );
     case "file":
       return (
-        <Field spec={spec}>
-          {(id) => (
-            <p
-              id={id}
-              className="rounded-md border border-dashed border-line p-3 text-sm text-muted"
-            >
-              File uploads arrive with the execution engine in Phase 2.
-            </p>
-          )}
-        </Field>
+        <FileField
+          label={spec.label}
+          value={typeof value === "string" && value ? value : null}
+          onChange={onChange}
+        />
       );
     case "textarea":
     case "text":

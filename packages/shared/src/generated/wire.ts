@@ -3,6 +3,7 @@
 export type JsonValue = unknown;
 
 export interface WireSchemas {
+  FileInfo?: FileInfo;
   Flow?: Flow;
   FlowDocument?: FlowDocument;
   FlowEdge?: FlowEdge;
@@ -23,6 +24,21 @@ export interface WireSchemas {
   ValidationIssue?: ValidationIssue;
   ValidationResult?: ValidationResult;
   Viewport?: Viewport;
+}
+/**
+ * An uploaded file. Its text was extracted at upload; `chars` counts it.
+ */
+export interface FileInfo {
+  id: string;
+  name: string;
+  contentType: string;
+  size: number;
+  chars: number;
+  /**
+   * The start of the extracted text
+   */
+  preview: string;
+  createdAt: string;
 }
 export interface Flow {
   name: string;

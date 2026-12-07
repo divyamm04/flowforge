@@ -1,4 +1,5 @@
 import type {
+  FileInfo,
   Flow,
   FlowDocument,
   FlowSummary,
@@ -16,19 +17,19 @@ export class ApiError extends Error {
   }
 }
 
+async function errorDetail(response: Response): Promise<string> {
+  const body: unknown = await response.json().catch(() => null);
+  return body && typeof body === "object" && "detail" in body && typeof body.detail === "string"
+    ? body.detail
+    : `The server returned ${response.status}`;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,
     headers: { "Content-Type": "application/json" },
   });
-  if (!response.ok) {
-    const body: unknown = await response.json().catch(() => null);
-    const detail =
-      body && typeof body === "object" && "detail" in body && typeof body.detail === "string"
-        ? body.detail
-        : `The server returned ${response.status}`;
-    throw new ApiError(response.status, detail);
-  }
+  if (!response.ok) throw new ApiError(response.status, await errorDetail(response));
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
@@ -42,6 +43,17 @@ export const api = {
   deleteFlow: (id: string) =>
     request<void>(`/flows/${encodeURIComponent(id)}`, { method: "DELETE" }),
   listProviders: () => request<ProviderInfo[]>("/providers"),
+  getFile: (id: string) => request<FileInfo>(`/files/${encodeURIComponent(id)}`),
+  /** Sends the file as the request body; its name tells the API how to read it. */
+  uploadFile: async (file: File): Promise<FileInfo> => {
+    const response = await fetch(`/api/files?name=${encodeURIComponent(file.name)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: file,
+    });
+    if (!response.ok) throw new ApiError(response.status, await errorDetail(response));
+    return (await response.json()) as FileInfo;
+  },
   startRun: (flowId: string) =>
     request<RunCreated>(`/flows/${encodeURIComponent(flowId)}/runs`, { method: "POST" }),
   cancelRun: (runId: string) =>

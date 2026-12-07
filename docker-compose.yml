@@ -27,6 +27,8 @@ services:
     environment:
       FLOWFORGE_DATABASE_URL: postgresql+asyncpg://flowforge:flowforge@postgres:5432/flowforge
     ports: ["8000:8000"]
+    # Uploaded files outlive the container.
+    volumes: [uploads:/app/uploads]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -41,3 +43,4 @@ services:
 
 volumes:
   postgres-data:
+  uploads:

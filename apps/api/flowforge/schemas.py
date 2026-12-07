@@ -221,6 +221,18 @@ class RunEvent(Wire):
     payload: dict[str, JsonValue] = {}
 
 
+class FileInfo(Wire):
+    """An uploaded file. Its text was extracted at upload; `chars` counts it."""
+
+    id: str
+    name: str
+    content_type: str
+    size: int
+    chars: int
+    preview: str = Field(description="The start of the extracted text")
+    created_at: UtcDatetime
+
+
 class ProviderInfo(Wire):
     """An LLM provider as the editor offers it. Models are listed only for set-up providers."""
 
