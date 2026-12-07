@@ -134,3 +134,14 @@ and gets only what it missed. The editor saves before it runs, so the run matche
 Runs end when the API restarts and only the latest 50 finished runs are kept. The 2b worker
 replaces this with Redis and Postgres behind the same two endpoints. Alternative: WebSockets, which
 need their own reconnect and replay logic, while EventSource does both.
+
+## Network nodes refuse private addresses
+
+URL Fetch, HTTP Request and Webhook resolve the host first and refuse loopback, private,
+link-local and other non-public addresses, and check every redirect the same way. A flow can be
+shared, so without this a flow could read services on the machine running it, such as the API
+itself or a cloud metadata endpoint. `FLOWFORGE_ALLOW_PRIVATE_URLS=true` turns this off for local
+development. Responses stop at 5 MB. HTTP Request passes 4xx answers on through its status
+output, so a flow can branch on them, while 429 and 5xx are retried like other transient errors.
+The check resolves the name before connecting, so a host that changes its DNS answer in between
+(DNS rebinding) is not caught yet; pinning the resolved address would close that gap.

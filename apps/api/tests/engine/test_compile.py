@@ -60,7 +60,7 @@ def test_loop_edges_are_not_cycles_but_crossing_is_refused() -> None:
 
 
 def test_unknown_and_unimplemented_types() -> None:
-    found = codes([node("a", "nope"), node("b", "http_request", url="https://x.dev")], [])
+    found = codes([node("a", "nope"), node("b", "file_upload")], [])
     assert found == [("unknown_type", "a"), ("not_implemented", "b")]
 
 

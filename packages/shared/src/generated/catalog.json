@@ -1219,9 +1219,9 @@
         "url": ""
       },
       "defaultSettings": {
-        "maxAttempts": 1,
+        "maxAttempts": 3,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
+        "timeoutSeconds": 120.0
       }
     }
   ]

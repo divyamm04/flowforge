@@ -1,7 +1,7 @@
 from flowforge.engine.registry import NodeRegistry
 from flowforge.nodes import NODE_TYPES
 from flowforge.nodes.base import CONFIG_MODELS
-from flowforge.nodes.impl import basic, llm  # noqa: F401 - importing registers implementations
+from flowforge.nodes.impl import basic, llm, web  # noqa: F401 - importing registers implementations
 from flowforge.nodes.impl.common import IMPLEMENTATIONS
 
 

@@ -12,6 +12,9 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite+aiosqlite:///./flowforge.db"
     version_history_limit: int = 20
+    # URL Fetch, HTTP Request and Webhook refuse this machine and private networks unless this is
+    # set, so a shared flow cannot reach services that are not on the public internet.
+    allow_private_urls: bool = False
 
     # Provider keys keep the names each provider documents, without the FLOWFORGE_ prefix.
     groq_api_key: SecretStr = Field(default=SecretStr(""), validation_alias="GROQ_API_KEY")

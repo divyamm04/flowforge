@@ -126,6 +126,20 @@ describe("history", () => {
     vi.useRealTimers();
   });
 
+  it("starts new nodes with the preferred provider, only where they have one", () => {
+    state().setNewNodeConfig({ provider: "groq", model: "openai/gpt-oss-20b" });
+    state().addNode("llm", { x: 0, y: 0 });
+    state().addNode("text_input", { x: 0, y: 0 });
+    const [llm, text] = state().nodes.slice(-2);
+    expect(llm?.type === "flow" && llm.data.config).toMatchObject({
+      provider: "groq",
+      model: "openai/gpt-oss-20b",
+      prompt: "{{input}}",
+    });
+    expect(text?.type === "flow" && text.data.config).toEqual({ text: "" });
+    state().setNewNodeConfig({});
+  });
+
   it("sets extra config keys in the same undo step", () => {
     state().addNode("llm", { x: 0, y: 0 });
     const llm = state().nodes.at(-1)!.id;

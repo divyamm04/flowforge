@@ -168,6 +168,8 @@ test("loop containers keep their children inside", async ({ page }) => {
 });
 
 test("run a flow from the editor and see each node's result", async ({ page }) => {
+  // No provider set up, so a new LLM node stays on Ollama and fails the same way everywhere.
+  await page.route("**/api/providers", (route) => route.fulfill({ json: [] }));
   await page.goto("/flows");
   await page.getByRole("button", { name: "New flow" }).click();
   await page.getByLabel("Flow name").fill(`E2E run ${Date.now()}`);
@@ -250,6 +252,10 @@ test("pick an LLM provider and model from the lists", async ({ page }) => {
 
   const provider = page.getByLabel("Provider", { exact: true });
   const model = page.getByLabel("Model", { exact: true });
+  // A new node starts on the first provider that is set up.
+  await expect(provider).toHaveValue("groq");
+  await expect(node).toContainText("openai/gpt-oss-20b");
+  await provider.selectOption("ollama");
   await expect(provider.locator("option", { hasText: "Groq" })).toHaveText("Groq");
   await expect(provider.locator("option", { hasText: "Gemini" })).toHaveText("Gemini (not set up)");
 

@@ -37,8 +37,11 @@ interface EditorState extends EditorDocument {
   past: Snapshot[];
   future: Snapshot[];
   lastEdit: { key: string; at: number } | null;
+  /** Config new nodes start with instead of their type's defaults, for the keys they have. */
+  newNodeConfig: Record<string, unknown>;
 
   load: (flow: Flow) => void;
+  setNewNodeConfig: (config: Record<string, unknown>) => void;
   rename: (name: string) => void;
   /** Returns the new node id. */
   addNode: (type: string, position: XYPosition) => string | undefined;
@@ -99,6 +102,12 @@ function withoutInvalidEdges(nodes: EditorNode[], edges: Edge[]) {
 
 const unselect = (n: EditorNode) => (n.selected ? { ...n, selected: false } : n);
 
+function newConfig(defaults: Record<string, unknown>, overrides: Record<string, unknown>) {
+  const config = structuredClone(defaults);
+  for (const [key, value] of Object.entries(overrides)) if (key in config) config[key] = value;
+  return config;
+}
+
 export const useEditor = create<EditorState>()((set, get) => ({
   flowId: "",
   name: "",
@@ -111,6 +120,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   past: [],
   future: [],
   lastEdit: null,
+  newNodeConfig: {},
 
   load: (flow) =>
     set({
@@ -123,6 +133,8 @@ export const useEditor = create<EditorState>()((set, get) => ({
       lastEdit: null,
     }),
 
+  setNewNodeConfig: (newNodeConfig) => set({ newNodeConfig }),
+
   rename: (name) => set((s) => ({ ...record(s, "rename"), name, revision: s.revision + 1 })),
 
   addNode: (type, position) => {
@@ -133,7 +145,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
       type: "flow",
       position,
       selected: true,
-      data: { nodeType: type, config: structuredClone(nodeType.defaultConfig) },
+      data: { nodeType: type, config: newConfig(nodeType.defaultConfig, get().newNodeConfig) },
       ...(nodeType.container ? graph.CONTAINER_SIZE : {}),
     };
     set((s) => ({

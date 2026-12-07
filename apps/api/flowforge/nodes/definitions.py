@@ -182,6 +182,6 @@ NODE_TYPES = [
     define("json_output", "output", "JSON Output", "Show a JSON result", "FileJson",
            JsonOutputConfig, inputs=[port("json", "json", label="JSON")]),
     define("webhook", "output", "Webhook", "POST a result to a URL", "Webhook", WebhookConfig,
-           inputs=[port("payload", "any")]),
+           inputs=[port("payload", "any")], settings=NETWORK),
 ]
 # fmt: on

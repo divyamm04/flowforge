@@ -27,6 +27,7 @@ import { useRouter } from "next/navigation";
 import { Canvas } from "./canvas";
 import { CommandPalette, type PaletteAction } from "./command-palette";
 import { NodeLibrary } from "./node-library";
+import { useProviders } from "./providers";
 import { cancelRun, resetRun, startRun } from "./runner";
 import { FlowSaver } from "./saver";
 import { SettingsPanel } from "./settings-panel";
@@ -100,6 +101,15 @@ function Editor({ flow }: { flow: Flow }) {
     else notify("Could not save the latest changes, so the run did not start", "error");
   }, [saver, flow.id]);
   useEffect(() => resetRun, []);
+
+  // New AI nodes start on the first provider that is set up, rather than one that is not.
+  const providers = useProviders();
+  useEffect(() => {
+    const ready = providers.data?.find((p) => p.configured);
+    useEditor
+      .getState()
+      .setNewNodeConfig(ready ? { provider: ready.name, model: ready.defaultModel } : {});
+  }, [providers.data]);
 
   const save = () => void saver.save(true);
   const layout = () => void autoLayout();
