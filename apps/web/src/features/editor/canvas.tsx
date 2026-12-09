@@ -7,6 +7,7 @@ import {
   Controls,
   MiniMap,
   ReactFlow,
+  ViewportPortal,
   useReactFlow,
   type OnConnectEnd,
   type Viewport,
@@ -17,6 +18,9 @@ import { notify } from "@/components/toasts";
 import { categoryColor } from "@/features/nodes/appearance";
 import { FlowNodeView } from "@/features/nodes/flow-node";
 import { FrameView } from "@/features/nodes/frame-node";
+import { FlowEdge } from "@/features/run/flow-edge";
+import { FpsMeter } from "@/features/run/fps-meter";
+import { RunBar } from "@/features/run/run-bar";
 import type { EditorNode } from "@/stores/document";
 import { useEditor } from "@/stores/editor";
 import { checkConnection, type ProposedConnection } from "./connections";
@@ -24,6 +28,8 @@ import { DRAG_MIME } from "./node-library";
 import { playPortEffect } from "./port-effects";
 
 const nodeTypes = { flow: FlowNodeView, frame: FrameView };
+// Edges have no type of their own, so replacing "default" covers every edge.
+const edgeTypes = { default: FlowEdge };
 
 const isValidConnection = (c: ProposedConnection) => {
   const { nodes, edges } = useEditor.getState();
@@ -100,6 +106,7 @@ export function Canvas({ initialViewport }: { initialViewport: Viewport }) {
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={(c) => {
@@ -121,7 +128,13 @@ export function Canvas({ initialViewport }: { initialViewport: Viewport }) {
         <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
         <Controls />
         <MiniMap nodeColor={miniMapColor} pannable zoomable />
+        {/* Inside the viewport's transform, so particles pan and zoom with the canvas. */}
+        <ViewportPortal>
+          <div className="particle-layer" aria-hidden />
+        </ViewportPortal>
       </ReactFlow>
+      <RunBar />
+      <FpsMeter />
       {nodes.length === 0 && (
         <p className="pointer-events-none absolute inset-x-0 top-1/2 px-4 text-center text-muted">
           Drag a node here, click one in the library, or press Ctrl+K.

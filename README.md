@@ -1,9 +1,13 @@
 # FlowForge
 
 A visual AI workflow builder. Work in progress: build a flow in the editor and press Run (or
-Ctrl+Enter) to watch each node work and see its result. LLM nodes use Groq or Gemini when their keys
-are in `apps/api/.env` (see `.env.example`). `pnpm try-flow <flow id> --fake-llm` runs a flow in the
-terminal without any keys.
+Ctrl+Enter) to watch it work live: nodes glow while running, data travels along the edges as
+particles, LLM output streams into its node, and a bar tracks progress, time, tokens and cost. LLM
+nodes use Groq or Gemini when their keys are in `apps/api/.env` (see `.env.example`), or a local
+Ollama.
+
+Without any keys, **Preview a run** in the command palette (Ctrl+K) plays a simulated run with the
+same animations, and `pnpm try-flow <flow id> --fake-llm` runs a flow in the terminal.
 
 ## Run locally
 
@@ -36,7 +40,12 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm test:e2e
+pnpm test:perf
 ```
+
+`pnpm test:perf` builds the web app for production and measures the frame rate of a 100-node run
+preview; run it alone, with `pnpm dev` stopped. In the editor, Ctrl+K → "Show or hide the FPS
+meter" and "Create a 100-node stress test flow" do the same by hand.
 
 Run `pnpm exec playwright install chromium` once before the end-to-end tests. Run `pnpm codegen`
 after changing node types or wire models in Python. `pnpm format` applies Prettier.

@@ -2,10 +2,11 @@
 
 import { getNodeType, inputPorts, type NodeType, type Port } from "@flowforge/shared";
 import { Handle, NodeResizer, Position, useNodeConnections, type NodeProps } from "@xyflow/react";
-import { CircleCheck, CircleMinus, CircleX, LoaderCircle, RotateCw } from "lucide-react";
-import { memo, type CSSProperties } from "react";
+import { Check, CircleCheck, CircleMinus, CircleX, LoaderCircle, RotateCw, X } from "lucide-react";
+import { memo, useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { FlowCanvasNode, FlowNodeData } from "@/stores/document";
 import { useFileInfo } from "@/features/editor/file-field";
+import { AnimatedNumber, formatInr, formatInt } from "@/features/run/animated-number";
 import { useRun, type NodeRun, type NodeRunStatus } from "@/stores/run";
 import { categoryColor, portColor } from "./appearance";
 import { FALLBACK_ICON, ICONS } from "./icons";
@@ -47,26 +48,58 @@ function summary(data: FlowNodeData): string | null {
   return null;
 }
 
-function Header({ nodeType, data }: { nodeType: NodeType; data: FlowNodeData }) {
+function Header({
+  nodeType,
+  data,
+  status,
+}: {
+  nodeType: NodeType;
+  data: FlowNodeData;
+  status: NodeRunStatus | undefined;
+}) {
   const Icon = ICONS[nodeType.icon] ?? FALLBACK_ICON;
   const color = categoryColor(nodeType.category);
   const fileId = typeof data.config.fileId === "string" ? data.config.fileId : null;
   const file = useFileInfo(fileId);
   const detail = summary(data) ?? file.data?.name ?? null;
+  const working = status === "running" || status === "retrying";
   return (
     <div className="flex items-center gap-3 border-b border-line px-3 py-2.5">
       <span
-        className="grid size-8 shrink-0 place-items-center rounded-md"
+        className="relative grid size-8 shrink-0 place-items-center rounded-md"
         style={{ color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}
       >
         <Icon size={17} aria-hidden />
+        {working && (
+          // A ring around the icon that spins while the node works.
+          <svg className="spinner-ring" viewBox="0 0 40 40" aria-hidden>
+            <circle cx="20" cy="20" r="18" />
+          </svg>
+        )}
       </span>
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{nodeType.label}</span>
         {detail && <span className="block truncate text-xs text-muted">{detail}</span>}
       </span>
     </div>
   );
+}
+
+/** A small badge on the node's corner once it has finished. */
+function RunBadge({ status }: { status: NodeRunStatus }) {
+  if (status === "succeeded")
+    return (
+      <span className="run-badge bg-success" title="Done">
+        <Check size={11} strokeWidth={3} aria-hidden />
+      </span>
+    );
+  if (status === "failed")
+    return (
+      <span className="run-badge bg-danger" title="Failed">
+        <X size={11} strokeWidth={3} aria-hidden />
+      </span>
+    );
+  return null;
 }
 
 const RUN_LABELS: Record<NodeRunStatus, string> = {
@@ -81,36 +114,66 @@ const RUN_LABELS: Record<NodeRunStatus, string> = {
 
 function RunIcon({ status }: { status: NodeRunStatus }) {
   const props = { size: 14, "aria-hidden": true } as const;
-  if (status === "running")
-    return (
-      <LoaderCircle {...props} className="animate-spin text-accent motion-reduce:animate-none" />
-    );
+  // Static: the ring around the header icon already shows that the node is working.
+  if (status === "running") return <LoaderCircle {...props} className="text-accent" />;
   if (status === "retrying") return <RotateCw {...props} className="text-accent" />;
   if (status === "succeeded") return <CircleCheck {...props} className="text-success" />;
   if (status === "failed") return <CircleX {...props} className="text-danger" />;
   return <CircleMinus {...props} className="text-muted" />;
 }
 
-/** What the last run did at this node: its state, then the streamed text, result or error. */
+/**
+ * What the last run did at this node: its state, then the streamed text, result or error.
+ *
+ * The panel keeps one height for the whole run. If streamed text made the node grow, every token
+ * batch would make React Flow re-measure the node and re-route its edges; on a 100-node flow that
+ * was most of the run's JavaScript.
+ */
 function RunPanel({ run }: { run: NodeRun }) {
   const message = run.status === "failed" || run.status === "skipped" || run.status === "retrying";
+  const streaming = run.status === "running" && run.text !== "";
+  const textRef = useRef<HTMLDivElement>(null);
+  // Follow the newest streamed text inside the box.
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (el && streaming) el.scrollTop = el.scrollHeight;
+  }, [run.text, streaming]);
   return (
-    <div className="border-t border-line px-3 py-2 text-xs" aria-live="polite">
-      <p className="flex items-center gap-1.5 font-medium">
-        <RunIcon status={run.status} />
-        {RUN_LABELS[run.status]}
-      </p>
-      {message && run.error && (
-        <p className={`mt-1 ${run.status === "skipped" ? "text-muted" : "text-danger"}`}>
-          {run.error}
+    <div className="border-t border-line px-3 py-2 text-xs">
+      <div className="flex items-center gap-1.5">
+        {/* Only the status is announced; announcing every streamed token would be noise. */}
+        <p className="flex items-center gap-1.5 font-medium" aria-live="polite">
+          <RunIcon status={run.status} />
+          {RUN_LABELS[run.status]}
         </p>
-      )}
-      {run.text && (
-        // nodrag and nowheel let the text be selected and scrolled instead of moving the canvas.
-        <p className="nodrag nowheel mt-1.5 max-h-40 cursor-text overflow-y-auto whitespace-pre-wrap select-text break-words text-muted">
-          {run.text}
-        </p>
-      )}
+        <span className="ml-auto flex gap-1 text-muted">
+          {run.tokens > 0 ? (
+            <>
+              <AnimatedNumber value={run.tokens} format={formatInt} /> tok ·
+              <AnimatedNumber value={run.cost} format={formatInr} />
+            </>
+          ) : (
+            run.durationMs !== undefined &&
+            run.status === "succeeded" && <>{(run.durationMs / 1000).toFixed(1)}s</>
+          )}
+        </span>
+      </div>
+      {/* nodrag and nowheel let the text be selected and scrolled instead of moving the canvas. */}
+      <div
+        ref={textRef}
+        className="nodrag nowheel mt-1.5 h-16 cursor-text overflow-y-auto whitespace-pre-wrap select-text break-words"
+      >
+        {message && run.error ? (
+          <span className={run.status === "skipped" ? "text-muted" : "text-danger"}>
+            {run.error}
+          </span>
+        ) : (
+          <span className="text-muted">
+            {run.text}
+            {streaming && <span className="stream-caret" aria-hidden />}
+          </span>
+        )}
+      </div>
     </div>
   );
 }
@@ -156,8 +219,9 @@ function ContainerView({
       style={{ background: "color-mix(in srgb, var(--surface) 55%, transparent)" }}
     >
       <NodeResizer isVisible={selected} minWidth={380} minHeight={240} color="var(--accent)" />
+      {run && <RunBadge status={run.status} />}
       <div className="rounded-t-md bg-surface">
-        <Header nodeType={nodeType} data={data} />
+        <Header nodeType={nodeType} data={data} status={run?.status} />
         <OuterPorts
           inputs={inputs.filter((p) => !p.inner)}
           outputs={nodeType.outputs.filter((p) => !p.inner)}
@@ -215,7 +279,8 @@ export const FlowNodeView = memo(function FlowNodeView({
         selected ? "border-accent" : "border-line hover:border-muted"
       }`}
     >
-      <Header nodeType={nodeType} data={data} />
+      {run && <RunBadge status={run.status} />}
+      <Header nodeType={nodeType} data={data} status={run?.status} />
       <OuterPorts inputs={inputs} outputs={nodeType.outputs} />
       {run && <RunPanel run={run} />}
     </div>

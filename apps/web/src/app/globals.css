@@ -177,39 +177,209 @@ button:not(:disabled) {
   }
 }
 
-/* Run state is an outline, so the selection border stays visible during a run. */
-.node-card[data-run] {
-  outline: 2px solid transparent;
-  outline-offset: 3px;
+/*
+ * Run states. The glow is a pseudo-element whose only animated property is opacity, so a hundred
+ * glowing nodes stay on the GPU compositor: no layout and no repaint per frame. Shakes and badges
+ * animate transform only.
+ */
+.node-card {
+  position: relative;
+}
+
+.node-card[data-run]::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    0 0 0 2px var(--glow, var(--accent)),
+    0 0 22px 2px color-mix(in srgb, var(--glow, var(--accent)) 45%, transparent);
+  will-change: opacity;
 }
 
 .node-card[data-run="queued"] {
-  outline-color: var(--line);
+  opacity: 0.6;
+  outline: 1.5px dashed var(--muted);
+  outline-offset: 3px;
 }
 
-.node-card[data-run="running"],
-.node-card[data-run="retrying"] {
-  outline-color: var(--accent);
-  animation: run-pulse 1.2s ease-in-out infinite;
+.node-card[data-run="running"]::before,
+.node-card[data-run="retrying"]::before {
+  animation: run-breathe 1.6s ease-in-out infinite;
 }
 
 .node-card[data-run="succeeded"] {
-  outline-color: var(--success);
+  --glow: var(--success);
+}
+
+.node-card[data-run="succeeded"]::before {
+  animation: run-flash 0.9s ease-out;
 }
 
 .node-card[data-run="failed"] {
-  outline-color: var(--danger);
+  --glow: var(--danger);
+  border-color: var(--danger);
+  animation: run-shake 0.42s ease-in-out;
+}
+
+.node-card[data-run="failed"]::before {
+  opacity: 0.55;
 }
 
 .node-card[data-run="skipped"],
 .node-card[data-run="cancelled"] {
-  outline-color: var(--line);
-  opacity: 0.75;
+  opacity: 0.45;
+  filter: grayscale(1);
 }
 
-@keyframes run-pulse {
+@keyframes run-breathe {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
   50% {
-    outline-color: color-mix(in srgb, var(--accent) 30%, transparent);
+    opacity: 1;
+  }
+}
+
+@keyframes run-flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes run-shake {
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.run-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--surface);
+  box-shadow: 0 0 0 2px var(--bg);
+  animation: badge-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes badge-in {
+  from {
+    transform: scale(0);
+  }
+}
+
+.spinner-ring {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 30 84;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.stream-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  background: var(--accent);
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Edges during a run. */
+.react-flow__edge-path {
+  transition:
+    stroke 0.3s,
+    opacity 0.3s;
+}
+
+.react-flow__edge-path.edge-flowed {
+  stroke: color-mix(in srgb, var(--accent) 65%, var(--edge));
+}
+
+.react-flow__edge-path.edge-dead {
+  stroke-dasharray: 6 6;
+  opacity: 0.45;
+}
+
+.react-flow__edge.edge-flash .react-flow__edge-path {
+  stroke: var(--accent);
+  transition: none;
+}
+
+.particle-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/* Moved only with transform and opacity, so the compositor animates them without repainting. */
+.particle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0, var(--accent) 30%, transparent 70%);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node-card[data-run]::before,
+  .node-card[data-run="failed"],
+  .run-badge,
+  .spinner-ring,
+  .stream-caret {
+    animation: none;
+  }
+
+  /* Without the breathing glow, a running node keeps a steady ring. */
+  .node-card[data-run="running"]::before,
+  .node-card[data-run="retrying"]::before {
+    opacity: 0.8;
+  }
+
+  .spinner-ring {
+    stroke-dasharray: none;
   }
 }
 

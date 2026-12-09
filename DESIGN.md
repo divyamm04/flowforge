@@ -17,11 +17,16 @@ the choice is stored per browser.
 ## Motion
 
 - **Editor:** one-off feedback only: nodes scale in, ports pop on connect and shake on rejection,
-  the settings panel springs in, auto-layout glides nodes to their places. Loops are reserved for
-  nodes that are actually running (Phase 3).
+  the settings panel springs in, auto-layout glides nodes to their places.
+- **Runs:** motion means work is happening, so it lasts only as long as the work does. Waiting
+  nodes are dimmed with a dashed outline; running nodes breathe with an accent glow and a spinner
+  ring; finished nodes flash green once and keep a check badge; failed nodes shake once and keep a
+  red border; skipped nodes turn grey and their edges dashed. Particles show data crossing an
+  edge, scaled by its size. Streamed text has a blinking caret only while it streams.
 - **Landing page:** the one place for showpiece effects, because it is seen once and has no work
   to protect. Each effect has a job: the forge-coloured gradient sets the mood behind the
   headline; the liquid-metal mark is the brand; the glass nav refracts the gradient beneath it;
   Vanta's net of connected points sits behind the section about running graphs.
 - **Reduced motion:** every animation stops or becomes a still: static gradient, plain mark, no
-  smooth scrolling, no reveals, numbers shown at their final value.
+  smooth scrolling, no reveals, numbers shown at their final value. During runs, states become
+  steady colours and an edge lights up briefly instead of carrying particles.

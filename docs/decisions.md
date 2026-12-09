@@ -217,3 +217,40 @@ Vector Search embeds the question with its own model setting, which must match t
 a different vector length is reported as a model mismatch. Its collection input is optional so a
 collection filled by an earlier run can be searched by name. Within one flow, connect Vector
 Upsert to Vector Search: an unconnected search does not wait for the upsert.
+
+## Run animations stay out of React's render loop
+
+Measured on the 100-node stress test (production build, Intel UHD integrated GPU), the first
+version ran at 11–16 fps during a run. A CPU profile showed why, and each fix was kept only if it
+measurably helped:
+
+- **Particles are HTML elements moved by `transform`, not SVG circles in the edge layer.** Each
+  frame used to repaint the one SVG that holds all 160 edges. Now the compositor moves the dots
+  with no repaint, and finished dots are pooled rather than recreated.
+- **Edge paths are sampled once into a table of points.** Calling `getPointAtLength` per dot per
+  frame took a third of the main thread; interpolating in a cached table is nearly free.
+- **Events are applied once per frame.** A busy run sends hundreds of events a second; they are
+  queued and applied in one store update per animation frame.
+- **A node's run panel keeps one height.** Streamed text used to grow the node, so React Flow
+  re-measured it and re-routed its edges on every token batch.
+- **Glows animate opacity only**, on a pseudo-element, and counters write the DOM directly.
+
+Result: 58–59 fps with 100 nodes, 162 edges and dozens of particles in flight
+(`pnpm test:perf`, which measures a production build). Alternative considered: a canvas or WebGL
+overlay for particles, which would scale further but duplicates React Flow's viewport maths; the
+HTML layer was enough.
+
+## A browser-side run preview
+
+`Preview a run` (Ctrl+K) plays a made-up run of the current flow, timed like a real one, through
+the same store and particle engine, with no model calls and no cost. It is how the stress test
+measures frame rates without spending tokens, and it lets anyone see how a flow will animate
+before it has API keys. The run bar marks it as a preview.
+
+## Event streams must not be compressed
+
+The Next.js `/api` proxy gzips responses, and a gzip stream holds bytes back until a block fills.
+Server-sent events then reached the browser only when a run ended, so a long LLM run showed
+nothing live. The API now sends `Cache-Control: no-cache, no-transform`, which tells compression
+in between to leave the stream alone, and a test asserts the header. It went unnoticed because
+short runs end before the buffer matters.

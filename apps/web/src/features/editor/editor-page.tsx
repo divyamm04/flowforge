@@ -4,8 +4,11 @@ import type { Flow } from "@flowforge/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import {
+  Activity,
+  Clapperboard,
   Copy,
   Frame,
+  Grid3x3,
   Keyboard,
   LayoutDashboard,
   Maximize,
@@ -17,6 +20,8 @@ import {
   Undo2,
   List,
 } from "lucide-react";
+import { toggleFpsMeter } from "@/features/run/fps-meter";
+import { stressTestFlow } from "@/features/run/stress";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toggleTheme } from "@/components/theme";
@@ -28,7 +33,7 @@ import { Canvas } from "./canvas";
 import { CommandPalette, type PaletteAction } from "./command-palette";
 import { NodeLibrary } from "./node-library";
 import { useProviders } from "./providers";
-import { cancelRun, resetRun, startRun } from "./runner";
+import { cancelRun, resetRun, simulateRun, startRun } from "./runner";
 import { FlowSaver } from "./saver";
 import { SettingsPanel } from "./settings-panel";
 import { ShortcutsDialog } from "./shortcuts";
@@ -195,8 +200,30 @@ function Editor({ flow }: { flow: Flow }) {
         run: () => shortcutsRef.current?.showModal(),
       },
       { id: "flows", label: "Go to all flows", icon: List, run: () => router.push("/flows") },
+      {
+        id: "preview",
+        label: "Preview a run (simulated, no model calls)",
+        icon: Clapperboard,
+        run: simulateRun,
+      },
+      { id: "fps", label: "Show or hide the FPS meter", icon: Activity, run: toggleFpsMeter },
+      {
+        id: "stress",
+        label: "Create a 100-node stress test flow",
+        icon: Grid3x3,
+        run: () => {
+          const ready = providers.data?.find((p) => p.configured);
+          const doc = stressTestFlow(
+            ready ? { provider: ready.name, model: ready.defaultModel } : null,
+          );
+          api
+            .createFlow(doc)
+            .then((created) => router.push(`/flows/${created.id}`))
+            .catch(() => notify("Could not create the stress test flow", "error"));
+        },
+      },
     ],
-    [saver, autoLayout, fitView, router, run],
+    [saver, autoLayout, fitView, router, run, providers.data],
   );
 
   return (

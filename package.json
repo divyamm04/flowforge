@@ -14,9 +14,10 @@
     "lint": "prettier --check . && pnpm --filter web lint && node scripts/py.mjs -m ruff check . && node scripts/py.mjs -m ruff format --check .",
     "typecheck": "pnpm --filter web typecheck && node scripts/py.mjs -m mypy",
     "test": "pnpm --filter web test && node scripts/py.mjs -m pytest -q",
-    "test:e2e": "playwright test --config e2e/playwright.config.ts",
+    "test:e2e": "playwright test --config e2e/playwright.config.ts --project e2e",
     "format": "prettier --write .",
-    "try-flow": "node scripts/py.mjs -m flowforge.try_flow"
+    "try-flow": "node scripts/py.mjs -m flowforge.try_flow",
+    "test:perf": "playwright test --config e2e/playwright.config.ts --project perf --workers 1"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",

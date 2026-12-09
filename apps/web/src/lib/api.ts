@@ -39,7 +39,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   listFlows: () => request<FlowSummary[]>("/flows"),
   getFlow: (id: string) => request<Flow>(`/flows/${encodeURIComponent(id)}`),
-  createFlow: (doc: Pick<FlowDocument, "name">) =>
+  createFlow: (doc: Pick<FlowDocument, "name"> & Partial<FlowDocument>) =>
     request<Flow>("/flows", { method: "POST", body: JSON.stringify(doc) }),
   saveFlow: (id: string, doc: FlowUpdate) =>
     request<Flow>(`/flows/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(doc) }),
