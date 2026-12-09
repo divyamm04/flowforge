@@ -65,6 +65,8 @@ async def events(
     )
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
+    # Without no-transform, the Next.js proxy gzips the stream and holds events back.
+    assert "no-transform" in response.headers["cache-control"]
     found = []
     for block in response.text.split("\n\n"):
         lines = dict(line.split(": ", 1) for line in block.splitlines() if ": " in line)

@@ -121,8 +121,11 @@ async def run_events(
     return StreamingResponse(
         stream(),
         media_type="text/event-stream",
-        # Proxies must pass each event on at once rather than buffer the response.
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        # Proxies must pass each event on at once rather than buffer the response. no-transform
+        # stops compression in between (such as the Next.js /api proxy, which gzips by default):
+        # a gzip stream holds events back until enough bytes pile up, so a long LLM run would
+        # show nothing in the browser until it ended.
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
 
 
