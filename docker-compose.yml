@@ -1,5 +1,5 @@
-# Local stack: Postgres (with pgvector), Redis, the API and the web app.
-# The worker joins in Phase 2. Start with: docker compose up --build
+# Local stack: Postgres (with pgvector), the API, a worker and the web app.
+# Start with: docker compose up --build
 services:
   postgres:
     image: pgvector/pgvector:pg17
@@ -14,14 +14,6 @@ services:
       interval: 3s
       retries: 20
 
-  redis:
-    image: redis:7-alpine
-    ports: ["6379:6379"]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 3s
-      retries: 20
-
   api:
     build: ./apps/api
     environment:
@@ -31,7 +23,6 @@ services:
     volumes: [uploads:/app/uploads, vectors:/app/vectors, models:/app/.models]
     depends_on:
       postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
 
   # Carries out the runs the API queues. Start more of these to run more flows at once.
   worker:

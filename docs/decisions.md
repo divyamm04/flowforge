@@ -141,7 +141,7 @@ The database is the queue, not Redis. A worker claims a run with one conditional
 WHERE status = 'queued'`, so two workers never take the same run, and the same code works on
 SQLite for local use and on Postgres in Docker, with nothing else to install. The API polls for new
 events every 100 ms; Redis pub/sub or Postgres `LISTEN` can replace the polling if that becomes a
-cost. Redis is still in `docker-compose.yml` but unused. SQLite runs in WAL mode with a busy
+cost. SQLite runs in WAL mode with a busy
 timeout, so the API and the worker can share the file.
 
 Restarting the API no longer ends runs. Stop sets a flag that the worker checks twice a second.

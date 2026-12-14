@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { stressTestFlow } from "../apps/web/src/features/run/stress";
 
 // Use the real GPU on Windows: the animations are meant to be measured on real hardware.
 if (process.platform === "win32")
@@ -122,8 +123,21 @@ test("a 100-node run stays smooth @perf", async ({ page }) => {
   await page.waitForTimeout(500);
 
   await preview(page);
-  // Count frames while the run is busiest, then report what was measured.
-  const stats = await page.evaluate(
+  const stats = await measureFrames(page);
+  console.log(
+    `100-node preview: ${stats.fps} fps average, slowest frame ${stats.worst} ms, ` +
+      `${stats.particles} particles at once`,
+  );
+  await page.screenshot({ path: "test-results/stress.png" });
+  expect(stats.particles).toBeGreaterThan(10);
+  expect(stats.fps).toBeGreaterThan(50);
+  await page.request.delete(`${API}/flows/${first}`);
+  await page.request.delete(`${API}/flows/${stressId}`);
+});
+
+/** Counts frames for five seconds while a run is busiest. */
+async function measureFrames(page: Page) {
+  return page.evaluate(
     () =>
       new Promise<{ fps: number; worst: number; frames: number; particles: number }>((resolve) => {
         const times: number[] = [];
@@ -146,13 +160,25 @@ test("a 100-node run stays smooth @perf", async ({ page }) => {
         requestAnimationFrame(tick);
       }),
   );
-  console.log(
-    `100-node preview: ${stats.fps} fps average, slowest frame ${stats.worst} ms, ` +
-      `${stats.particles} particles at once`,
-  );
-  await page.screenshot({ path: "test-results/stress.png" });
-  expect(stats.particles).toBeGreaterThan(10);
-  expect(stats.fps).toBeGreaterThan(50);
-  await page.request.delete(`${API}/flows/${first}`);
-  await page.request.delete(`${API}/flows/${stressId}`);
-});
+}
+
+for (const rows of [20, 30]) {
+  test(`a ${rows * 10}-node run, measured @perf`, async ({ page }) => {
+    test.skip(!!process.env.CI, "CI runners have no GPU, so frame rates there mean nothing");
+    const id = await openFlow(page, stressTestFlow(null, rows));
+    await expect(page.locator(".react-flow__node")).toHaveCount(rows * 10);
+    await page.keyboard.press("Control+k");
+    await page.getByPlaceholder("Search actions and nodes").fill("Fit the flow");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(500);
+    await preview(page);
+    const stats = await measureFrames(page);
+    // Reported, not asserted: these sizes are past what the editor promises to keep at 60 fps.
+    console.log(
+      `${rows * 10}-node preview: ${stats.fps} fps average, slowest frame ${stats.worst} ms, ` +
+        `${stats.particles} particles at once`,
+    );
+    expect(stats.particles).toBeGreaterThan(10);
+    await page.request.delete(`${API}/flows/${id}`);
+  });
+}

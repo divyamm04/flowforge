@@ -1,16 +1,18 @@
 import type { FlowDocument, FlowEdge, FlowNode } from "@flowforge/shared";
 
-const ROWS = 10;
 const COLS = 10;
 /** Columns of LLM nodes, so a preview also streams text in 20 places at once. */
 const MODEL_COLUMNS = new Set([4, 7]);
 
 /**
- * A 100-node flow for checking that the canvas stays smooth during a run: 10 rows of 10 nodes,
+ * A flow of 100 nodes (by default) for checking that the canvas stays smooth during a run: 10 rows of 10 nodes,
  * each fed by its left neighbour and by the node diagonally above, so data fans out across the
  * grid. Preview it (no model calls) to see 160 edges carry particles.
  */
-export function stressTestFlow(provider: { provider: string; model: string } | null): FlowDocument {
+export function stressTestFlow(
+  provider: { provider: string; model: string } | null,
+  rows = 10,
+): FlowDocument {
   const nodes: FlowNode[] = [];
   const edges: FlowEdge[] = [];
   const id = (r: number, c: number) => `n${r}_${c}`;
@@ -23,7 +25,7 @@ export function stressTestFlow(provider: { provider: string; model: string } | n
     size: null,
     settings: null,
   });
-  for (let r = 0; r < ROWS; r++) {
+  for (let r = 0; r < rows; r++) {
     for (let c = 0; c < COLS; c++) {
       if (c === 0) nodes.push(node(r, c, "text_input", { text: `Row ${r + 1}` }));
       else if (c === COLS - 1) nodes.push(node(r, c, "text_output", {}));
@@ -44,15 +46,15 @@ export function stressTestFlow(provider: { provider: string; model: string } | n
     target: to,
     targetPort: port,
   });
-  for (let r = 0; r < ROWS; r++) {
+  for (let r = 0; r < rows; r++) {
     for (let c = 1; c < COLS; c++) {
       edges.push(edge(id(r, c - 1), id(r, c), c === COLS - 1 ? "text" : "a"));
       if (r > 0 && c < COLS - 1) edges.push(edge(id(r - 1, c - 1), id(r, c), "b"));
     }
   }
   return {
-    name: "Stress test: 100 nodes",
-    description: "Use Preview a run (Ctrl+K) to animate all 100 nodes without calling any model.",
+    name: `Stress test: ${rows * COLS} nodes`,
+    description: `Use Preview a run (Ctrl+K) to animate all ${rows * COLS} nodes without calling any model.`,
     nodes,
     edges,
     frames: [],

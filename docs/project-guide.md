@@ -167,7 +167,7 @@ flowforge/
 ├─ docs/decisions.md           Why things are built the way they are (read this!)
 ├─ docs/engine.md              Deep dive into the engine
 ├─ DESIGN.md                   Visual design rules
-├─ docker-compose.yml          Postgres, Redis (unused), api, worker, web
+├─ docker-compose.yml          Postgres, api, worker, web
 └─ .github/workflows/ci.yml    CI: API tests on SQLite and Postgres, web checks, e2e
 ```
 

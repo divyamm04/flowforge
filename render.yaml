@@ -1,0 +1,41 @@
+# Render Blueprint. One free web service runs both the API and the worker
+# (FLOWFORGE_RUN_WORKER_IN_API), because Render's free plan has no background workers.
+# The database is a free Neon Postgres; see docs/deploy.md.
+services:
+  - type: web
+    name: flowforge-api
+    runtime: docker
+    plan: free
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: FLOWFORGE_RUN_WORKER_IN_API
+        value: "true"
+      - key: FLOWFORGE_SESSION_SECRET
+        generateValue: true
+      - key: FLOWFORGE_DATABASE_URL
+        sync: false
+      - key: FLOWFORGE_APP_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+
+  # The web app. Its server proxies /api to the API, so sign-in cookies stay on one site and run
+  # streams pass through unbuffered. API_URL is read at build time; set it to the API's URL.
+  - type: web
+    name: flowforge-web
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: API_URL
+        sync: false
