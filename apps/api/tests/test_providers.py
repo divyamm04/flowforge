@@ -204,3 +204,18 @@ async def test_a_finish_reason_without_done_is_a_complete_reply() -> None:
 
     chunks = await collect(provider(handler))
     assert "".join(c.text for c in chunks) == "Hi"
+
+
+def test_retry_after_is_read_from_the_header_or_the_message() -> None:
+    import httpx
+
+    from flowforge.providers.openai_compat import retry_after
+
+    def response(**headers: str) -> httpx.Response:
+        return httpx.Response(429, headers=headers)
+
+    assert retry_after(response(**{"retry-after": "3"}), "") == 3.0
+    assert retry_after(response(), "Please try again in 1.53s. Need more tokens?") == 1.53
+    assert retry_after(response(), "Please try again in 2m3.5s.") == 123.5
+    assert retry_after(response(), "Please try again in 450ms.") == 0.45
+    assert retry_after(response(), "slow down") is None

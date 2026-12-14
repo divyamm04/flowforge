@@ -127,3 +127,42 @@ async def test_a_run_stopped_by_its_limit_fails_even_when_no_node_did() -> None:
     assert result.status == "failed"
     error = h.recorder.of("run_finished")[0].payload["error"]
     assert error == "Stopped at this run's limit of 100 tokens"
+
+
+async def test_the_reply_cap_is_sent_only_near_the_limit() -> None:
+    """A cap above a model's maximum makes providers refuse the call, so a large budget is
+    enforced while streaming instead."""
+    seen: list[int | None] = []
+
+    class Records(FakeProvider):
+        async def stream(
+            self, messages: Sequence[Message], model: str, params: GenerationParams
+        ) -> AsyncIterator[Chunk]:
+            seen.append(params.max_tokens)
+            async for chunk in super().stream(messages, model, params):
+                yield chunk
+
+    doc = flow([node("llm", "llm", prompt="hi", **LLM)], [])
+    await Harness(providers=[Records(["ok"])], budget=Budget(max_tokens=100_000)).run(doc)
+    await Harness(providers=[Records(["ok"])], budget=Budget(max_tokens=100)).run(doc)
+    assert seen[0] is None
+    assert seen[1] is not None and seen[1] < 100
+
+
+async def test_a_rate_limit_waits_as_long_as_the_provider_asks() -> None:
+    from flowforge.engine.errors import TransientError
+
+    class RateLimited(FakeProvider):
+        async def stream(
+            self, messages: Sequence[Message], model: str, params: GenerationParams
+        ) -> AsyncIterator[Chunk]:
+            if not self.calls:
+                self.calls.append(list(messages))
+                raise TransientError("fake returned 429", retry_after=7.5)
+            async for chunk in super().stream(messages, model, params):
+                yield chunk
+
+    h = Harness(providers=[RateLimited(["ok"])])
+    await h.run(flow([node("llm", "llm", prompt="hi", **LLM)], []))
+    assert h.recorder.status("llm") == "succeeded"
+    assert h.sleeps == [7.5]

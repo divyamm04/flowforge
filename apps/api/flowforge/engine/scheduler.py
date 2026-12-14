@@ -37,6 +37,7 @@ Status = Literal["succeeded", "failed", "skipped", "cancelled"]
 RunStatus = Literal["succeeded", "failed", "cancelled"]
 
 MAX_BACKOFF_SECONDS = 30.0
+MAX_RETRY_AFTER_SECONDS = 60.0
 
 
 _WALL_START = time.time()
@@ -271,6 +272,10 @@ class _Engine:
                 )
                 if attempt < attempts:
                     delay = self.backoff(node, attempt)
+                    asked = getattr(exc, "retry_after", None)
+                    if asked is not None:
+                        # A rate limit says when to come back; sooner would fail again.
+                        delay = max(delay, min(MAX_RETRY_AFTER_SECONDS, asked))
                     await self.emit(
                         "node_retrying",
                         node_id=node.id,
@@ -446,11 +451,18 @@ class _ScopeRun:
                 await self.engine.emit("node_cancelled", node_id=node.id, **self._extra)
 
     def _skip_reason(self, node: RunNode) -> str | None:
-        """A node is skipped when a required input got nothing, or when it has connections and
-        none of them delivered anything (it sits wholly on a dead branch)."""
+        """A node is skipped when a required input got nothing, when it has connections and none
+        of them delivered anything (it sits wholly on a dead branch), or when an input got nothing
+        because the node feeding it failed. That last rule covers optional inputs too: an If/Else
+        whose condition came from a failed node must not quietly take its False side."""
         ports = [p for p in node.inputs if not p.inner]
         live = {p.name for p in ports if self.live[(node.id, p.name)]}
         reasons = [r for p in ports for r in self.dead[(node.id, p.name)]]
+        lost = any(
+            p.name not in live and "upstream_failed" in self.dead[(node.id, p.name)] for p in ports
+        )
+        if lost:
+            return "upstream_failed"
         starved = any(p.required and p.name not in live for p in ports)
         if not starved and (live or not reasons):
             return None

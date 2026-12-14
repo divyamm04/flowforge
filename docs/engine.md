@@ -56,7 +56,10 @@ branch, while a Merge still runs as long as one input arrives. Skip events carry
 `branch_not_taken` or `upstream_failed`.
 
 A **failed** node does not stop the run. Its downstream nodes are skipped, independent branches
-finish, and the run ends as `failed`. A failure in one branch should not hide what the other
+finish, and the run ends as `failed`. A node is skipped even when the failed node fed only an
+optional input: an If/Else whose condition came from a failed classifier would otherwise take its
+False side as if the classifier had answered. A Merge still runs when another of its inputs
+delivered. A failure in one branch should not hide what the other
 branches would have produced.
 
 ### Retries, timeouts and cancellation

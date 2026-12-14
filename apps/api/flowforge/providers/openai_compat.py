@@ -2,6 +2,7 @@
 most local and self-hosted servers, so one class covers all of them."""
 
 import json
+import re
 from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
@@ -126,8 +127,24 @@ class OpenAICompatibleProvider:
             return NodeError(f"{self.name} has no model called {model!r}.{hint}")
         message = f"{self.name} returned {status}: {detail}"
         if status in RETRYABLE_STATUSES or status >= 500:
-            return TransientError(message)
+            return TransientError(message, retry_after(response, detail))
         return NodeError(message)
+
+
+def retry_after(response: httpx.Response, detail: str) -> float | None:
+    """Seconds to wait, from the Retry-After header or a message such as Groq's
+    "Please try again in 1.5s" (or "in 2m3.4s")."""
+    header = response.headers.get("retry-after", "")
+    try:
+        return float(header)
+    except ValueError:
+        pass
+    found = re.search(r"try again in (?:(\d+)m)?([\d.]+)(ms|s)", detail)
+    if not found:
+        return None
+    minutes, amount, unit = found.groups()
+    seconds = float(amount) / (1000 if unit == "ms" else 1)
+    return seconds + 60 * int(minutes or 0)
 
 
 def _json_or_none(response: httpx.Response) -> Any:

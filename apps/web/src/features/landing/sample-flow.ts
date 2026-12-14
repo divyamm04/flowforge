@@ -30,7 +30,7 @@ export const SAMPLE_NODES: FlowCanvasNode[] = [
   n("upsert", "vector_upsert", 900, 0),
   n("question", "text_input", 600, 230),
   n("search", "vector_search", 900, 200),
-  n("llm", "llm", 1200, 120, { model: "llama-3.1-8b-instant", prompt: "{{context}} {{question}}" }),
+  n("llm", "llm", 1200, 120, { model: "openai/gpt-oss-20b", prompt: "{{context}} {{question}}" }),
   n("out", "text_output", 1500, 140),
 ];
 

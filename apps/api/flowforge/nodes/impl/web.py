@@ -29,7 +29,13 @@ from flowforge.settings import settings
 MAX_BYTES = 5_000_000
 MAX_REDIRECTS = 5
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
-USER_AGENT = "FlowForge/0.1"
+
+
+def user_agent() -> str:
+    """Names the app and where it runs. Sites such as Wikipedia refuse clients that send only a
+    bare name."""
+    return f"FlowForge/0.1 (visual workflow builder; +{settings.app_url})"
+
 
 # Tests swap these for a mock transport and a fake resolver.
 transport: httpx.AsyncBaseTransport | None = None
@@ -102,7 +108,7 @@ async def request(
     send_body: bool = False,
 ) -> Fetched:
     """Sends one request, following redirects only to URLs that pass the same checks."""
-    sent_headers = {"User-Agent": USER_AGENT, **(headers or {})}
+    sent_headers = {"User-Agent": user_agent(), **(headers or {})}
     async with httpx.AsyncClient(
         transport=transport, timeout=TIMEOUT, follow_redirects=False
     ) as client:

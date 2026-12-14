@@ -8,7 +8,8 @@ from typing import Any
 from flowforge.schemas import FlowDocument
 
 LLMChoice = dict[str, str]
-DEFAULT_LLM: LLMChoice = {"provider": "groq", "model": "llama-3.1-8b-instant"}
+# Used when no provider is set up yet. A model Groq still serves: retired ones fail every run.
+DEFAULT_LLM: LLMChoice = {"provider": "groq", "model": "openai/gpt-oss-20b"}
 
 
 def _node(
@@ -76,10 +77,21 @@ SKILLS_SCHEMA = {
 }
 
 
+# A made-up resume, so the example runs before anyone pastes their own.
+SAMPLE_RESUME = """Asha Rao, B.Tech Information Technology, 3rd year
+- Built a library management web app with Flask and SQLite used by 40 classmates
+- Wrote a Python script that cleans attendance spreadsheets, saving the class rep an hour a week
+- Containerised a group project with Docker so everyone ran the same setup
+- Wrote unit tests for a REST API with pytest"""
+
+
 def resume_tailor(llm: LLMChoice) -> dict[str, Any]:
     return {
         "name": "Resume Tailor",
-        "description": "Rewrite resume bullets for a job, truthfully. Pick your resume file.",
+        "description": (
+            "Rewrite resume bullets for a job, truthfully. Paste your resume into the Resume node,"
+            " or swap it for a File Upload node."
+        ),
         "nodes": [
             _node(
                 "job",
@@ -91,7 +103,7 @@ def resume_tailor(llm: LLMChoice) -> dict[str, Any]:
                     "You will build APIs, write tests and improve performance."
                 ),
             ),
-            _node("resume", "file_upload", 0, 260),
+            _node("resume", "text_input", 0, 260, text=SAMPLE_RESUME),
             _node("skills", "extractor", 320, 0, **llm, outputSchema=SKILLS_SCHEMA),
             _node(
                 "tailor",

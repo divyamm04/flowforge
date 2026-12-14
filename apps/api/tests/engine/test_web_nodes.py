@@ -85,7 +85,7 @@ async def test_url_fetch_returns_the_page_text(server: Server) -> None:
     server(handler)
     h = await run_one("url_fetch", url="https://otters.example/")
     assert str(output(h, "text")).startswith("# Otters\n\nAll about otters")
-    assert seen[0].headers["user-agent"] == "FlowForge/0.1"
+    assert seen[0].headers["user-agent"].startswith("FlowForge/0.1 (visual workflow builder; +http")
 
 
 async def test_url_fetch_prefers_a_connected_url(server: Server) -> None:

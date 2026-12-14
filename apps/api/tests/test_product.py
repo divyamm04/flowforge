@@ -72,10 +72,15 @@ async def test_examples_are_read_only_and_can_be_copied(
     async with sessions() as session:
         assert await seed_examples(session) == 4
         assert await seed_examples(session) == 0  # idempotent
+        # A later start with another provider set up brings the examples up to date.
+        assert (
+            await seed_examples(session, {"provider": "gemini", "model": "gemini-2.5-flash"}) == 0
+        )
     listed = (await client.get("/api/flows")).json()
     assert sum(f["example"] for f in listed) == 4
     example = (await client.get("/api/flows/example-support-triage")).json()
     assert example["canEdit"] is False
+    assert {n["config"].get("provider") for n in example["nodes"]} >= {"gemini"}
     body = {"name": "x", "expectedVersion": 1}
     refused = await client.put("/api/flows/example-support-triage", json=body)
     assert refused.status_code == 403 and "Make a copy" in refused.json()["detail"]
@@ -189,3 +194,13 @@ async def test_signing_in_with_github(
     assert (await client.get("/api/flows")).json() == []
     client.cookies.set(SESSION_COOKIE, done.cookies[SESSION_COOKIE][:-2] + "xx")
     assert (await client.get("/api/auth/me")).json()["user"] is None
+
+
+def test_templates_default_to_a_model_the_provider_still_offers() -> None:
+    from flowforge.providers.catalog import FALLBACK_MODELS
+
+    for template in TEMPLATES:
+        for node in template.document().nodes:
+            provider = node.config.get("provider")
+            if provider in FALLBACK_MODELS:
+                assert node.config["model"] in FALLBACK_MODELS[provider], (template.id, node.id)

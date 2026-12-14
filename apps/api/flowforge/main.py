@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from flowforge.api import auth, files, flows, keys, providers, runs, templates
+from flowforge.api.templates import ready_llm
 from flowforge.examples import seed_examples
 from flowforge.nodes import NODE_TYPES
 from flowforge.schemas import NodeType
@@ -21,7 +22,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
     try:
         async with SessionLocal() as session:
-            await seed_examples(session)
+            await seed_examples(session, ready_llm())
     except Exception:
         # A database without migrations yet should not stop the API from starting.
         logger.exception("could not seed the example flows")

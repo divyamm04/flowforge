@@ -15,6 +15,9 @@ from flowforge.nodes.impl.common import implements, parse_json_reply, render
 from flowforge.providers.base import GenerationParams, Message, Usage
 from flowforge.providers.pricing import cost_inr, estimate_tokens
 
+# The largest reply cap every supported model accepts (some Groq models stop at 4,096).
+PROVIDER_SAFE_MAX_TOKENS = 4096
+
 
 async def complete(
     ctx: NodeContext, cfg: LLMConfig, messages: Sequence[Message], *, json_mode: bool = False
@@ -30,13 +33,15 @@ async def complete(
     received = 0
     # Checked before calling, so a run already at its limit spends nothing more.
     ctx.reserve(sent, 0, cost(sent, 0))
-    # The provider stops the reply where the limit is. That also covers a reasoning model's
-    # thinking, which some providers do not stream.
+    # Near the limit, the provider stops the reply where the limit is. That also covers a
+    # reasoning model's thinking, which some providers do not stream. Further from it the cap is
+    # left out, because providers refuse one above the model's own maximum (65,536 on Groq's
+    # gpt-oss), and the streamed count below still stops the reply at the limit.
     cap = ctx.tokens_left()
     params = GenerationParams(
         temperature=cfg.temperature,
         json_mode=json_mode,
-        max_tokens=None if cap is None else max(1, cap),
+        max_tokens=max(1, cap) if cap is not None and cap <= PROVIDER_SAFE_MAX_TOKENS else None,
     )
     parts: list[str] = []
     usage = None

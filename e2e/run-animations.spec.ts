@@ -50,7 +50,7 @@ const SMALL = {
     node("split", "text_splitter", 320, -120),
     node("llm", "llm", 320, 120, {
       provider: "groq",
-      model: "llama-3.1-8b-instant",
+      model: "openai/gpt-oss-20b",
       prompt: "{{input}}",
     }),
     node("out", "text_output", 640, 120),

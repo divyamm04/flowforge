@@ -22,7 +22,8 @@ class VersionConflict(Exception):
     pass
 
 
-def _document(doc: FlowDocument) -> dict[str, Any]:
+def document_fields(doc: FlowDocument) -> dict[str, Any]:
+    """The columns of a flow row that hold its document."""
     return doc.model_dump(mode="json", by_alias=True, exclude={"expected_version", "checkpoint"})
 
 
@@ -34,12 +35,12 @@ async def create(
     example: bool = False,
     flow_id: str | None = None,
 ) -> FlowRow:
-    row = FlowRow(**_document(doc), version=1, owner_id=owner_id, example=example)
+    row = FlowRow(**document_fields(doc), version=1, owner_id=owner_id, example=example)
     if flow_id:
         row.id = flow_id
     session.add(row)
     await session.flush()
-    session.add(FlowVersionRow(flow_id=row.id, version=1, snapshot=_document(doc)))
+    session.add(FlowVersionRow(flow_id=row.id, version=1, snapshot=document_fields(doc)))
     await session.commit()
     return row
 
@@ -72,7 +73,7 @@ async def save(session: AsyncSession, flow_id: str, doc: FlowUpdate) -> FlowRow 
     updated = await session.scalar(
         update(FlowRow)
         .where(FlowRow.id == flow_id, FlowRow.version == doc.expected_version)
-        .values(**_document(doc), version=version, updated_at=datetime.now(UTC))
+        .values(**document_fields(doc), version=version, updated_at=datetime.now(UTC))
         .returning(FlowRow.id)
     )
     if updated is None:
@@ -81,7 +82,7 @@ async def save(session: AsyncSession, flow_id: str, doc: FlowUpdate) -> FlowRow 
             return None
         raise VersionConflict
     if doc.checkpoint or await _checkpoint_due(session, flow_id):
-        session.add(FlowVersionRow(flow_id=flow_id, version=version, snapshot=_document(doc)))
+        session.add(FlowVersionRow(flow_id=flow_id, version=version, snapshot=document_fields(doc)))
         await session.flush()
         await _prune(session, flow_id)
     await session.commit()

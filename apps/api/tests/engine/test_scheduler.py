@@ -271,3 +271,32 @@ async def test_values_are_converted_for_typed_inputs() -> None:
         )
     )
     assert h2.recorder.of("node_failed", "loop")[0].payload["error"] == "Items needs a list"
+
+
+async def test_an_optional_input_from_a_failed_node_skips_the_node() -> None:
+    # If/Else's condition is optional. Without this rule a failed classifier would send every
+    # email down the False branch as if it had been judged not urgent.
+    h = Harness()
+    doc = flow(
+        [
+            node("email", "probe", value="help"),
+            node("label", "probe", fail="error"),
+            node("urgent", "if_else", operator="equals", compareTo="urgent"),
+            node("queue", "probe"),
+        ],
+        ["email.out > urgent.value", "label.out > urgent.condition", "urgent.false > queue.in"],
+    )
+    await h.run(doc)
+    assert h.recorder.of("node_skipped", "urgent")[0].payload["reason"] == "upstream_failed"
+    assert h.recorder.status("queue") == "skipped"
+
+
+async def test_a_merge_still_runs_when_one_of_its_inputs_failed() -> None:
+    h = Harness()
+    doc = flow(
+        [node("ok", "probe", value="a"), node("bad", "probe", fail="error"), node("m", "merge")],
+        ["ok.out > m.values", "bad.out > m.values"],
+    )
+    result = await h.run(doc)
+    assert h.recorder.status("m") == "succeeded"
+    assert result.outcomes["m"].outputs["list"] == ["a"]

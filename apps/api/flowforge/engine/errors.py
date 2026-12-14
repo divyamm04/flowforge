@@ -3,7 +3,12 @@ class NodeError(Exception):
 
 
 class TransientError(Exception):
-    """A failure worth retrying: rate limits, timeouts, server errors, dropped connections."""
+    """A failure worth retrying: rate limits, timeouts, server errors, dropped connections.
+    `retry_after` is how long the service asked us to wait, in seconds, when it said."""
+
+    def __init__(self, message: str, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 class LimitReached(NodeError):
