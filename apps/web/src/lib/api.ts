@@ -1,9 +1,13 @@
 import type {
+  ApiKey,
+  ApiKeyCreated,
   FileInfo,
   Flow,
   FlowDocument,
   FlowSummary,
   FlowUpdate,
+  FlowVersionSummary,
+  Me,
   NodeInspection,
   ProviderInfo,
   RunCreated,
@@ -11,6 +15,7 @@ import type {
   RunLimits,
   RunSummary,
   Spending,
+  TemplateSummary,
 } from "@flowforge/shared";
 
 export class ApiError extends Error {
@@ -75,6 +80,24 @@ export const api = {
     request<NodeInspection>(
       `/runs/${encodeURIComponent(runId)}/nodes/${encodeURIComponent(nodeId)}`,
     ),
+  me: () => request<Me>("/auth/me"),
+  listTemplates: () => request<TemplateSummary[]>("/templates"),
+  useTemplate: (id: string) =>
+    request<Flow>(`/templates/${encodeURIComponent(id)}`, { method: "POST" }),
+  copyFlow: (id: string) =>
+    request<Flow>(`/flows/${encodeURIComponent(id)}/copy`, { method: "POST" }),
+  listVersions: (id: string) =>
+    request<FlowVersionSummary[]>(`/flows/${encodeURIComponent(id)}/versions`),
+  getVersion: (id: string, version: number) =>
+    request<FlowDocument>(`/flows/${encodeURIComponent(id)}/versions/${version}`),
+  listApiKeys: (flowId: string) =>
+    request<ApiKey[]>(`/flows/${encodeURIComponent(flowId)}/api-keys`),
+  createApiKey: (flowId: string) =>
+    request<ApiKeyCreated>(`/flows/${encodeURIComponent(flowId)}/api-keys`, { method: "POST" }),
+  revokeApiKey: (flowId: string, keyId: string) =>
+    request<void>(`/flows/${encodeURIComponent(flowId)}/api-keys/${encodeURIComponent(keyId)}`, {
+      method: "DELETE",
+    }),
   rerun: (runId: string, nodeId: string, downstream: boolean) =>
     request<RunCreated>(`/runs/${encodeURIComponent(runId)}/rerun`, {
       method: "POST",

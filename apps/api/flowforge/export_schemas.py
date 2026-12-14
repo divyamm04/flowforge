@@ -28,6 +28,7 @@ MODELS: list[type[BaseModel]] = [
     schemas.RerunRequest,
     schemas.Me,
     schemas.TemplateSummary,
+    schemas.ApiKey,
     schemas.ApiKeyCreated,
     schemas.PublicRunRequest,
     schemas.PublicRunResult,

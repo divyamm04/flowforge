@@ -284,3 +284,31 @@ captured at the end; driving the canvas from `timeline.time()` removed that clas
 `time.time()` advanced in steps of about a millisecond on the development machine, so a fast run's
 events shared timestamps and replayed as one instant. The engine stamps events with wall time
 anchored once and advanced by `perf_counter`.
+
+## Sign-in lives in the API, not in Auth.js
+
+The brief suggested Auth.js. Sign-in is instead a GitHub OAuth flow in FastAPI with a signed,
+httpOnly session cookie. The data and its ownership checks live in the API, API keys need the
+same boundary, and the web app reaches the API through its own `/api` proxy, so the cookie is
+first-party with no token passing between Next.js and Python. Without GitHub credentials the app
+runs in local mode with one user and no sign-in, which keeps development and tests simple.
+
+## A guest demo of read-only examples
+
+The five templates are seeded as examples that anyone can open, including visitors who are not
+signed in. They cannot be saved or run for real (no one's tokens are spent), but Preview plays a
+simulated run with the full animations, and "Make a copy" turns one into the user's own flow.
+Flows of other users answer 404, not 403, so their ids are not revealed.
+
+## Deploy as API with hashed, per-flow keys
+
+A key belongs to one flow and is shown once; only its SHA-256 hash is stored, like a password.
+`POST /api/v1/flows/{id}/run` waits for the run and returns what reached each output node, or with
+`?stream=true` returns the same server-sent events the editor uses. Text Input and Manual Trigger
+nodes can be set per call by node id.
+
+## Rate limits counted from the runs table
+
+Starting a run (from the editor, a re-run or the public API) is limited per owner per minute by
+counting their recent rows in `runs`. That works across API processes with no Redis, at the cost
+of one indexed query per run.

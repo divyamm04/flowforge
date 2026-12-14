@@ -13,7 +13,12 @@ const perf = process.argv.some((arg) => arg === "perf" || arg === "--project=per
 export default defineConfig({
   testDir: ".",
   outputDir: "../test-results",
-  use: { baseURL: "http://localhost:3100", viewport: { width: 1440, height: 900 } },
+  use: {
+    baseURL: "http://localhost:3100",
+    viewport: { width: 1440, height: 900 },
+    // The first-visit tour would cover the buttons tests click; one test turns it back on.
+    storageState: fileURLToPath(new URL("storage.json", import.meta.url)),
+  },
   projects: [
     { name: "e2e", grepInvert: /@perf/ },
     // Frame-rate checks. Run them alone (pnpm test:perf), since parallel browsers share the GPU.

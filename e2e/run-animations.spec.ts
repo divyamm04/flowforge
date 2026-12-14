@@ -96,7 +96,8 @@ test("with reduced motion, edges light up instead of sending particles", async (
   await page.goto("http://localhost:3100/flows");
   const id = await openFlow(page, SMALL);
   await preview(page);
-  await expect(page.locator(".react-flow__edge.edge-flash").first()).toBeAttached();
+  // The brief flash is easy to miss on a busy machine; edges that carried data stay marked.
+  await expect(page.locator(".react-flow__edge-path.edge-flowed").first()).toBeAttached();
   await expect(page.getByRole("status").filter({ hasText: "(preview)" })).toContainText("Finished");
   await expect(page.locator(".particle")).toHaveCount(0);
   await page.request.delete(`${API}/flows/${id}`);

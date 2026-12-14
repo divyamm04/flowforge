@@ -1,5 +1,44 @@
 {
   "$defs": {
+    "ApiKey": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "prefix": {
+          "title": "Prefix",
+          "type": "string"
+        },
+        "createdAt": {
+          "format": "date-time",
+          "title": "Createdat",
+          "type": "string"
+        },
+        "lastUsedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lastusedat"
+        }
+      },
+      "required": [
+        "id",
+        "prefix",
+        "createdAt",
+        "lastUsedAt"
+      ],
+      "title": "ApiKey",
+      "type": "object"
+    },
     "ApiKeyCreated": {
       "additionalProperties": false,
       "properties": {

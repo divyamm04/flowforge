@@ -3,6 +3,7 @@
 export type JsonValue = unknown;
 
 export interface WireSchemas {
+  ApiKey?: ApiKey;
   ApiKeyCreated?: ApiKeyCreated;
   FileInfo?: FileInfo;
   Flow?: Flow;
@@ -38,6 +39,12 @@ export interface WireSchemas {
   ValidationIssue?: ValidationIssue;
   ValidationResult?: ValidationResult;
   Viewport?: Viewport;
+}
+export interface ApiKey {
+  id: string;
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
 }
 export interface ApiKeyCreated {
   id: string;

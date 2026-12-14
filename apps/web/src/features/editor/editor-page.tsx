@@ -4,6 +4,10 @@ import type { Flow } from "@flowforge/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import {
+  Compass,
+  FileDown,
+  History,
+  Plug,
   Activity,
   Clapperboard,
   Copy,
@@ -21,6 +25,11 @@ import {
   List,
 } from "lucide-react";
 import { toggleFpsMeter } from "@/features/run/fps-meter";
+import { downloadFlow, toFlowFile } from "@/features/flows/flow-file";
+import { toUpdate } from "@/stores/document";
+import { DeployDialog } from "./deploy-dialog";
+import { Tour, tourDone } from "./tour";
+import { VersionsDialog } from "./versions-dialog";
 import { stressTestFlow } from "@/features/run/stress";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -55,6 +64,12 @@ function Editor({ flow }: { flow: Flow }) {
   const autoLayout = useAutoLayout();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const shortcutsRef = useRef<HTMLDialogElement>(null);
+  const versionsRef = useRef<HTMLDialogElement>(null);
+  const deployRef = useRef<HTMLDialogElement>(null);
+  const [opened, setOpened] = useState({ versions: false, deploy: false });
+  const [tourOpen, setTourOpen] = useState(false);
+  // Examples (and flows of others) open read-only: nothing is saved, and runs are previews.
+  const readOnly = !flow.canEdit;
 
   const [saver] = useState(
     () =>
@@ -72,10 +87,10 @@ function Editor({ flow }: { flow: Flow }) {
 
   useEffect(() => {
     const unsubscribe = useEditor.subscribe((s, prev) => {
-      if (s.revision !== prev.revision && isDirty(s)) saver.schedule();
+      if (!readOnly && s.revision !== prev.revision && isDirty(s)) saver.schedule();
     });
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (isDirty(useEditor.getState()) || saver.busy) event.preventDefault();
+      if (!readOnly && (isDirty(useEditor.getState()) || saver.busy)) event.preventDefault();
     };
     window.addEventListener("beforeunload", beforeUnload);
     return () => {
@@ -83,7 +98,33 @@ function Editor({ flow }: { flow: Flow }) {
       window.removeEventListener("beforeunload", beforeUnload);
       saver.dispose();
     };
-  }, [saver]);
+  }, [saver, readOnly]);
+
+  // The tour, once, for someone opening their own flow for the first time.
+  useEffect(() => {
+    if (readOnly || tourDone()) return;
+    const timer = setTimeout(() => setTourOpen(true), 600);
+    return () => clearTimeout(timer);
+  }, [readOnly]);
+
+  const showDialog = (which: "versions" | "deploy") => {
+    setOpened((o) => ({ ...o, [which]: true }));
+    void client.invalidateQueries({ queryKey: [which === "versions" ? "versions" : "api-keys"] });
+    (which === "versions" ? versionsRef : deployRef).current?.showModal();
+  };
+
+  const makeCopy = async () => {
+    try {
+      const copy = await api.copyFlow(flow.id);
+      notify("Copied. This copy is yours to change and run.");
+      router.push(`/flows/${copy.id}`);
+    } catch (error) {
+      const signIn = error instanceof ApiError && error.status === 401;
+      notify(signIn ? "Sign in with GitHub to make a copy" : "Could not copy the flow", "error");
+    }
+  };
+
+  const exportFlow = () => downloadFlow(toFlowFile(toUpdate(useEditor.getState(), getViewport())));
 
   const addAtCenter = (type: string) => {
     const rect = document.querySelector(".react-flow")?.getBoundingClientRect();
@@ -101,12 +142,13 @@ function Editor({ flow }: { flow: Flow }) {
 
   // A run reads the flow the server has, so unsaved edits are saved first.
   const run = useCallback(async () => {
+    if (readOnly) return simulateRun();
     if (await saver.flush()) return startRun(flow.id);
     if (saver.status === "conflict")
       notify("Changed in another tab. Reload before running.", "error");
     else if (!useEditor.getState().name.trim()) notify("Name the flow before running it", "error");
     else notify("Could not save the latest changes, so the run did not start", "error");
-  }, [saver, flow.id]);
+  }, [saver, flow.id, readOnly]);
   useEffect(() => resetRun, []);
 
   // A re-run reads the saved flow too, so an edited prompt is saved before it runs.
@@ -136,7 +178,10 @@ function Editor({ flow }: { flow: Flow }) {
       .setNewNodeConfig(ready ? { provider: ready.name, model: ready.defaultModel } : {});
   }, [providers.data]);
 
-  const save = () => void saver.save(true);
+  const save = () =>
+    readOnly
+      ? notify("This example is read-only. Make a copy to save your changes.")
+      : void saver.save(true);
   const layout = () => void autoLayout();
   const openShortcuts = () => shortcutsRef.current?.showModal();
   useEditorKeys({
@@ -220,6 +265,24 @@ function Editor({ flow }: { flow: Flow }) {
         run: () => shortcutsRef.current?.showModal(),
       },
       { id: "flows", label: "Go to all flows", icon: List, run: () => router.push("/flows") },
+      { id: "export", label: "Export as a JSON file", icon: FileDown, run: exportFlow },
+      ...(readOnly
+        ? [{ id: "copy", label: "Make a copy to edit", icon: Copy, run: () => void makeCopy() }]
+        : [
+            {
+              id: "versions",
+              label: "Restore an earlier version",
+              icon: History,
+              run: () => showDialog("versions"),
+            },
+            {
+              id: "deploy",
+              label: "Deploy as API",
+              icon: Plug,
+              run: () => showDialog("deploy"),
+            },
+          ]),
+      { id: "tour", label: "Show the tour", icon: Compass, run: () => setTourOpen(true) },
       {
         id: "preview",
         label: "Preview a run (simulated, no model calls)",
@@ -243,7 +306,8 @@ function Editor({ flow }: { flow: Flow }) {
         },
       },
     ],
-    [saver, autoLayout, fitView, router, run, providers.data],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers only read refs and the store
+    [saver, autoLayout, fitView, router, run, providers.data, readOnly],
   );
 
   return (
@@ -258,13 +322,34 @@ function Editor({ flow }: { flow: Flow }) {
         onShortcuts={openShortcuts}
         onRun={() => void run()}
         onStop={cancelRun}
+        readOnly={readOnly}
+        onPreview={simulateRun}
       />
+      {readOnly && (
+        <div
+          role="note"
+          className="flex flex-wrap items-center gap-3 border-b border-line bg-raised px-4 py-2 text-sm"
+        >
+          <span className="flex-1">
+            This example is read-only. Press <strong>Preview</strong> to watch it run; changes here
+            are not saved.
+          </span>
+          <button
+            onClick={() => void makeCopy()}
+            className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent"
+          >
+            Make a copy to edit
+          </button>
+        </div>
+      )}
       <div className="flex min-h-0 flex-1">
-        <NodeLibrary onAdd={addAtCenter} />
+        {!readOnly && <NodeLibrary onAdd={addAtCenter} />}
         <Canvas initialViewport={flow.viewport}>
           <Inspector onRerun={(nodeId, downstream) => void rerun(nodeId, downstream)} />
         </Canvas>
-        <SettingsPanel />
+        <fieldset disabled={readOnly} className="contents">
+          <SettingsPanel />
+        </fieldset>
       </div>
       <CommandPalette
         open={paletteOpen}
@@ -273,6 +358,13 @@ function Editor({ flow }: { flow: Flow }) {
         onAddNode={addAtCenter}
       />
       <ShortcutsDialog ref={shortcutsRef} />
+      {!readOnly && (
+        <>
+          <VersionsDialog ref={versionsRef} flowId={flow.id} open={opened.versions} />
+          <DeployDialog ref={deployRef} flowId={flow.id} open={opened.deploy} />
+        </>
+      )}
+      <Tour open={tourOpen} onClose={() => setTourOpen(false)} />
     </div>
   );
 }

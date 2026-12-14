@@ -59,6 +59,8 @@ export function Toolbar({
   onShortcuts,
   onRun,
   onStop,
+  readOnly = false,
+  onPreview,
 }: {
   flowId: string;
   limits: RunLimits;
@@ -69,6 +71,9 @@ export function Toolbar({
   onLayout: () => void;
   onPalette: () => void;
   onShortcuts: () => void;
+  /** Examples and others' flows: no saving or real runs, only a preview. */
+  readOnly?: boolean;
+  onPreview?: () => void;
 }) {
   const name = useEditor((s) => s.name);
   const rename = useEditor((s) => s.rename);
@@ -98,7 +103,11 @@ export function Toolbar({
         onChange={(e) => rename(e.target.value)}
         className="min-w-0 flex-1 rounded-md bg-transparent px-2 py-1 font-medium hover:bg-raised"
       />
-      <StatusText status={status} onRetry={onSave} />
+      {readOnly ? (
+        <span className="text-sm text-muted">Read-only</span>
+      ) : (
+        <StatusText status={status} onRetry={onSave} />
+      )}
       <div className="mx-1 h-6 w-px bg-line" aria-hidden />
       <button
         onClick={undo}
@@ -143,8 +152,49 @@ export function Toolbar({
         <Keyboard size={17} aria-hidden />
       </button>
       <ThemeToggle className={ICON_BUTTON} />
-      <RunLimitsMenu flowId={flowId} initial={limits} className={ICON_BUTTON} />
-      <RunHistory flowId={flowId} className={ICON_BUTTON} />
+      {!readOnly && (
+        <>
+          <RunLimitsMenu flowId={flowId} initial={limits} className={ICON_BUTTON} />
+          <RunHistory flowId={flowId} className={ICON_BUTTON} />
+        </>
+      )}
+      {readOnly ? (
+        <button
+          onClick={onPreview}
+          disabled={running}
+          title="Watch a simulated run. No model is called."
+          className="flex items-center justify-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent disabled:opacity-60"
+        >
+          <Play size={14} fill="currentColor" aria-hidden /> Preview
+        </button>
+      ) : (
+        <ToolbarRunButtons
+          status={status}
+          running={running}
+          onSave={onSave}
+          onRun={onRun}
+          onStop={onStop}
+        />
+      )}
+    </header>
+  );
+}
+
+function ToolbarRunButtons({
+  status,
+  running,
+  onSave,
+  onRun,
+  onStop,
+}: {
+  status: SaveStatus;
+  running: boolean;
+  onSave: () => void;
+  onRun: () => void;
+  onStop: () => void;
+}) {
+  return (
+    <>
       <button
         onClick={onSave}
         disabled={status === "saving" || status === "conflict"}
@@ -171,6 +221,6 @@ export function Toolbar({
           <Play size={14} fill="currentColor" aria-hidden /> Run
         </button>
       )}
-    </header>
+    </>
   );
 }

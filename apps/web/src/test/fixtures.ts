@@ -51,6 +51,8 @@ export const flowFixture = (extra: Partial<Flow> = {}): Flow => ({
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "2026-01-01T00:00:00Z",
   viewport: { x: 1, y: 2, zoom: 0.5 },
+  example: false,
+  canEdit: true,
   frames: [],
   nodes: [
     {

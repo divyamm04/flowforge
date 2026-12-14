@@ -1,4 +1,4 @@
-import { getNodeType, type Flow, type NodeSettings } from "@flowforge/shared";
+import { getNodeType, type Flow, type FlowDocument, type NodeSettings } from "@flowforge/shared";
 import {
   applyEdgeChanges,
   applyNodeChanges,
@@ -41,6 +41,8 @@ interface EditorState extends EditorDocument {
   newNodeConfig: Record<string, unknown>;
 
   load: (flow: Flow) => void;
+  /** Replaces the canvas with an earlier version, as one undoable edit. */
+  restore: (doc: FlowDocument) => void;
   setNewNodeConfig: (config: Record<string, unknown>) => void;
   rename: (name: string) => void;
   /** Returns the new node id. */
@@ -133,6 +135,25 @@ export const useEditor = create<EditorState>()((set, get) => ({
       past: [],
       future: [],
       lastEdit: null,
+    }),
+
+  restore: (doc) =>
+    set((s) => {
+      const restored = fromFlow({
+        ...doc,
+        id: s.flowId,
+        version: s.version,
+        createdAt: "",
+        updatedAt: "",
+      } as Flow);
+      return {
+        ...record(s),
+        name: restored.name,
+        description: restored.description,
+        nodes: restored.nodes,
+        edges: restored.edges,
+        revision: s.revision + 1,
+      };
     }),
 
   setNewNodeConfig: (newNodeConfig) => set({ newNodeConfig }),
