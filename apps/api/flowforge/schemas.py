@@ -185,6 +185,8 @@ class Flow(FlowDocument):
     limits: RunLimits = RunLimits()
     created_at: UtcDatetime
     updated_at: UtcDatetime
+    example: bool = False
+    can_edit: bool = Field(default=True, description="False for examples and others' flows")
 
 
 class FlowSummary(Wire):
@@ -193,6 +195,55 @@ class FlowSummary(Wire):
     description: str
     version: int
     updated_at: UtcDatetime
+    example: bool = False
+
+
+class User(Wire):
+    id: str
+    login: str
+    name: str
+    avatar_url: str
+
+
+class Me(Wire):
+    """Who is using the app. In local mode there is no sign-in and the user is always set."""
+
+    mode: Literal["local", "github"]
+    user: User | None
+
+
+class TemplateSummary(Wire):
+    id: str
+    name: str
+    description: str
+    node_count: int
+
+
+class ApiKey(Wire):
+    id: str
+    prefix: str
+    created_at: UtcDatetime
+    last_used_at: UtcDatetime | None = None
+
+
+class ApiKeyCreated(ApiKey):
+    key: str = Field(description="Shown once. Only a hash is stored.")
+
+
+class PublicRunRequest(Wire):
+    inputs: dict[str, JsonValue] = Field(
+        default={},
+        description="Text Input or Manual Trigger node id -> the value to use for this run",
+    )
+
+
+class PublicRunResult(Wire):
+    run_id: str
+    status: str
+    outputs: dict[str, JsonValue] = Field(
+        default={}, description="Output node id -> the value it received"
+    )
+    error: str | None = None
 
 
 class ValidationIssue(Wire):

@@ -18,6 +18,19 @@ class Base(DeclarativeBase):
     pass
 
 
+class UserRow(Base):
+    """Someone who signed in with GitHub."""
+
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    github_id: Mapped[int] = mapped_column(unique=True)
+    login: Mapped[str] = mapped_column(String(100))
+    name: Mapped[str] = mapped_column(String(200), default="")
+    avatar_url: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class FlowRow(Base):
     __tablename__ = "flows"
 
@@ -28,6 +41,10 @@ class FlowRow(Base):
     edges: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     frames: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
     limits: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
+    # Who owns the flow. NULL for flows made before accounts, which belong to the local user.
+    owner_id: Mapped[str | None] = mapped_column(String(32), default=None, index=True)
+    # Read-only examples, seeded from the templates, that anyone can open and copy.
+    example: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     viewport: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     version: Mapped[int] = mapped_column(default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -71,6 +88,19 @@ class RunRow(Base):
     seed: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     rerun: Mapped[list[str] | None] = mapped_column(JSON, default=None)
     label: Mapped[str | None] = mapped_column(String(160), default=None)
+
+
+class ApiKeyRow(Base):
+    """A key that runs one flow through the public API. Only a hash of the key is stored."""
+
+    __tablename__ = "api_keys"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    flow_id: Mapped[str] = mapped_column(ForeignKey("flows.id", ondelete="CASCADE"), index=True)
+    prefix: Mapped[str] = mapped_column(String(16))
+    hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
 
 class NodeResultRow(Base):

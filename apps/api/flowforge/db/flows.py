@@ -8,7 +8,7 @@ autosaving every few seconds would push real checkpoints out of the newest N.
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from flowforge.db.models import FlowRow, FlowVersionRow
@@ -26,8 +26,17 @@ def _document(doc: FlowDocument) -> dict[str, Any]:
     return doc.model_dump(mode="json", by_alias=True, exclude={"expected_version", "checkpoint"})
 
 
-async def create(session: AsyncSession, doc: FlowDocument) -> FlowRow:
-    row = FlowRow(**_document(doc), version=1)
+async def create(
+    session: AsyncSession,
+    doc: FlowDocument,
+    *,
+    owner_id: str | None = None,
+    example: bool = False,
+    flow_id: str | None = None,
+) -> FlowRow:
+    row = FlowRow(**_document(doc), version=1, owner_id=owner_id, example=example)
+    if flow_id:
+        row.id = flow_id
     session.add(row)
     await session.flush()
     session.add(FlowVersionRow(flow_id=row.id, version=1, snapshot=_document(doc)))
@@ -37,6 +46,20 @@ async def create(session: AsyncSession, doc: FlowDocument) -> FlowRow:
 
 async def list_all(session: AsyncSession) -> list[FlowRow]:
     return list(await session.scalars(select(FlowRow).order_by(FlowRow.updated_at.desc())))
+
+
+async def list_visible(session: AsyncSession, owner_ids: list[str | None]) -> list[FlowRow]:
+    """Flows owned by any of `owner_ids` (None matches flows without an owner), then examples."""
+    named = [o for o in owner_ids if o is not None]
+    owned: ColumnElement[bool] = FlowRow.owner_id.in_(named)
+    if None in owner_ids:
+        owned = owned | FlowRow.owner_id.is_(None)
+    query = (
+        select(FlowRow)
+        .where((owned & FlowRow.example.is_(False)) | FlowRow.example.is_(True))
+        .order_by(FlowRow.example, FlowRow.updated_at.desc())
+    )
+    return list(await session.scalars(query))
 
 
 async def get(session: AsyncSession, flow_id: str) -> FlowRow | None:
@@ -99,6 +122,10 @@ async def remove(session: AsyncSession, flow_id: str) -> bool:
     await session.delete(row)
     await session.commit()
     return True
+
+
+async def version(session: AsyncSession, flow_id: str, number: int) -> FlowVersionRow | None:
+    return await session.get(FlowVersionRow, (flow_id, number))
 
 
 async def versions(session: AsyncSession, flow_id: str) -> list[FlowVersionRow]:

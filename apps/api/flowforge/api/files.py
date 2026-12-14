@@ -4,14 +4,18 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from flowforge import files
+from flowforge.auth import CurrentViewer
 from flowforge.schemas import FileInfo
 
 router = APIRouter(prefix="/files", tags=["files"])
 
 
 @router.post("", status_code=201)
-async def upload(request: Request, name: Annotated[str, Query(max_length=255)]) -> FileInfo:
+async def upload(
+    request: Request, name: Annotated[str, Query(max_length=255)], viewer: CurrentViewer
+) -> FileInfo:
     """The request body is the file itself, and `name` its file name, which sets its type."""
+    viewer.require_user()
     received = bytearray()
     async for chunk in request.stream():
         received.extend(chunk)

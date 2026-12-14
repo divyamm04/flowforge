@@ -1,5 +1,50 @@
 {
   "$defs": {
+    "ApiKeyCreated": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "prefix": {
+          "title": "Prefix",
+          "type": "string"
+        },
+        "createdAt": {
+          "format": "date-time",
+          "title": "Createdat",
+          "type": "string"
+        },
+        "lastUsedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lastusedat"
+        },
+        "key": {
+          "description": "Shown once. Only a hash is stored.",
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "prefix",
+        "createdAt",
+        "lastUsedAt",
+        "key"
+      ],
+      "title": "ApiKeyCreated",
+      "type": "object"
+    },
     "FileInfo": {
       "additionalProperties": false,
       "description": "An uploaded file. Its text was extracted at upload; `chars` counts it.",
@@ -121,6 +166,17 @@
           "format": "date-time",
           "title": "Updatedat",
           "type": "string"
+        },
+        "example": {
+          "default": false,
+          "title": "Example",
+          "type": "boolean"
+        },
+        "canEdit": {
+          "default": true,
+          "description": "False for examples and others' flows",
+          "title": "Canedit",
+          "type": "boolean"
         }
       },
       "required": [
@@ -134,7 +190,9 @@
         "version",
         "limits",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "example",
+        "canEdit"
       ],
       "title": "Flow",
       "type": "object"
@@ -370,6 +428,11 @@
           "format": "date-time",
           "title": "Updatedat",
           "type": "string"
+        },
+        "example": {
+          "default": false,
+          "title": "Example",
+          "type": "boolean"
         }
       },
       "required": [
@@ -377,7 +440,8 @@
         "name",
         "description",
         "version",
-        "updatedAt"
+        "updatedAt",
+        "example"
       ],
       "title": "FlowSummary",
       "type": "object"
@@ -480,6 +544,36 @@
       "type": "object"
     },
     "JsonValue": {},
+    "Me": {
+      "additionalProperties": false,
+      "description": "Who is using the app. In local mode there is no sign-in and the user is always set.",
+      "properties": {
+        "mode": {
+          "enum": [
+            "local",
+            "github"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "user": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/User"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "user"
+      ],
+      "title": "Me",
+      "type": "object"
+    },
     "NodeAttempt": {
       "additionalProperties": false,
       "properties": {
@@ -977,6 +1071,67 @@
       "title": "ProviderInfo",
       "type": "object"
     },
+    "PublicRunRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "default": {},
+          "description": "Text Input or Manual Trigger node id -> the value to use for this run",
+          "title": "Inputs",
+          "type": "object"
+        }
+      },
+      "required": [
+        "inputs"
+      ],
+      "title": "PublicRunRequest",
+      "type": "object"
+    },
+    "PublicRunResult": {
+      "additionalProperties": false,
+      "properties": {
+        "runId": {
+          "title": "Runid",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "outputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "default": {},
+          "description": "Output node id -> the value it received",
+          "title": "Outputs",
+          "type": "object"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "runId",
+        "status",
+        "outputs",
+        "error"
+      ],
+      "title": "PublicRunResult",
+      "type": "object"
+    },
     "RerunRequest": {
       "additionalProperties": false,
       "properties": {
@@ -1361,6 +1516,64 @@
         "runCostLimit"
       ],
       "title": "Spending",
+      "type": "object"
+    },
+    "TemplateSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "nodeCount": {
+          "title": "Nodecount",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "nodeCount"
+      ],
+      "title": "TemplateSummary",
+      "type": "object"
+    },
+    "User": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "login": {
+          "title": "Login",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "avatarUrl": {
+          "title": "Avatarurl",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "login",
+        "name",
+        "avatarUrl"
+      ],
+      "title": "User",
       "type": "object"
     },
     "ValidationIssue": {

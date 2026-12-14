@@ -39,5 +39,19 @@ class Settings(BaseSettings):
         default=SecretStr(""), validation_alias="OPENAI_COMPATIBLE_API_KEY"
     )
 
+    # Sign-in with GitHub. Without both, the app runs in local mode: one user, no sign-in.
+    github_client_id: str = Field(default="", validation_alias="GITHUB_CLIENT_ID")
+    github_client_secret: SecretStr = Field(
+        default=SecretStr(""), validation_alias="GITHUB_CLIENT_SECRET"
+    )
+    # Signs session cookies. Defaults to one derived from the GitHub secret.
+    session_secret: SecretStr = SecretStr("")
+    # Where the web app is served; sign-in returns there.
+    app_url: str = "http://localhost:3100"
+    # Runs a user (or one API key's flow owner) may start per minute.
+    runs_per_minute: int = 20
+    # How long POST /api/v1/flows/{id}/run waits for a result before answering "still running".
+    api_wait_seconds: float = 120.0
+
 
 settings = Settings()

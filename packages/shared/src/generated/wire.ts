@@ -3,6 +3,7 @@
 export type JsonValue = unknown;
 
 export interface WireSchemas {
+  ApiKeyCreated?: ApiKeyCreated;
   FileInfo?: FileInfo;
   Flow?: Flow;
   FlowDocument?: FlowDocument;
@@ -13,6 +14,7 @@ export interface WireSchemas {
   FlowUpdate?: FlowUpdate;
   FlowVersionSummary?: FlowVersionSummary;
   JsonValue?: JsonValue;
+  Me?: Me;
   NodeAttempt?: NodeAttempt;
   NodeInspection?: NodeInspection;
   NodeLog?: NodeLog;
@@ -22,6 +24,8 @@ export interface WireSchemas {
   Port?: Port;
   Position?: Position1;
   ProviderInfo?: ProviderInfo;
+  PublicRunRequest?: PublicRunRequest;
+  PublicRunResult?: PublicRunResult;
   RerunRequest?: RerunRequest;
   RunCreated?: RunCreated;
   RunEvent?: RunEvent;
@@ -29,9 +33,21 @@ export interface WireSchemas {
   RunSummary?: RunSummary;
   Size?: Size;
   Spending?: Spending;
+  TemplateSummary?: TemplateSummary;
+  User?: User;
   ValidationIssue?: ValidationIssue;
   ValidationResult?: ValidationResult;
   Viewport?: Viewport;
+}
+export interface ApiKeyCreated {
+  id: string;
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  /**
+   * Shown once. Only a hash is stored.
+   */
+  key: string;
 }
 /**
  * An uploaded file. Its text was extracted at upload; `chars` counts it.
@@ -69,6 +85,11 @@ export interface Flow {
   limits: RunLimits;
   createdAt: string;
   updatedAt: string;
+  example: boolean;
+  /**
+   * False for examples and others' flows
+   */
+  canEdit: boolean;
 }
 export interface FlowNode {
   id: string;
@@ -185,6 +206,7 @@ export interface FlowSummary {
   description: string;
   version: number;
   updatedAt: string;
+  example: boolean;
 }
 export interface FlowUpdate {
   name: string;
@@ -217,6 +239,19 @@ export interface FlowUpdate {
 export interface FlowVersionSummary {
   version: number;
   createdAt: string;
+}
+/**
+ * Who is using the app. In local mode there is no sign-in and the user is always set.
+ */
+export interface Me {
+  mode: "local" | "github";
+  user: User | null;
+}
+export interface User {
+  id: string;
+  login: string;
+  name: string;
+  avatarUrl: string;
 }
 export interface NodeAttempt {
   attempt: number;
@@ -312,6 +347,25 @@ export interface ProviderInfo {
   defaultModel: string;
   setupHint: string;
 }
+export interface PublicRunRequest {
+  /**
+   * Text Input or Manual Trigger node id -> the value to use for this run
+   */
+  inputs: {
+    [k: string]: JsonValue;
+  };
+}
+export interface PublicRunResult {
+  runId: string;
+  status: string;
+  /**
+   * Output node id -> the value it received
+   */
+  outputs: {
+    [k: string]: JsonValue;
+  };
+  error: string | null;
+}
 export interface RerunRequest {
   nodeId: string;
   /**
@@ -396,6 +450,12 @@ export interface Spending {
    */
   runTokenLimit: number | null;
   runCostLimit: number | null;
+}
+export interface TemplateSummary {
+  id: string;
+  name: string;
+  description: string;
+  nodeCount: number;
 }
 /**
  * Something that stops a flow from running, pinned to a node or edge when possible.

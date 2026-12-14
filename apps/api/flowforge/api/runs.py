@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from flowforge.auth import CurrentViewer, Viewer, writable
 from flowforge.db import flows as flow_store
 from flowforge.db import results as result_store
 from flowforge.db import runs as store
@@ -14,6 +15,7 @@ from flowforge.db.session import get_session, get_sessions
 from flowforge.engine.compile import compile_flow
 from flowforge.limits import daily_refusal, spending
 from flowforge.nodes.registry import default_registry
+from flowforge.ratelimit import check_run_rate
 from flowforge.schemas import (
     FlowDocument,
     NodeAttempt,
@@ -36,19 +38,20 @@ POLL_SECONDS = 0.1
 KEEPALIVE_SECONDS = 15.0
 
 
-async def _require(session: AsyncSession, run_id: str) -> RunRow:
+async def _require(session: AsyncSession, run_id: str, viewer: Viewer) -> RunRow:
+    """The run, if the viewer owns its flow. Others get 404, as if it did not exist."""
     run = await store.get(session, run_id)
-    if run is None:
+    flow = await flow_store.get(session, run.flow_id) if run else None
+    if run is None or flow is None or not viewer.owns(flow):
         raise HTTPException(404, "Run not found")
     return run
 
 
 @router.post("/flows/{flow_id}/runs", status_code=201)
-async def start_run(flow_id: str, session: Session) -> RunCreated:
+async def start_run(flow_id: str, viewer: CurrentViewer, session: Session) -> RunCreated:
     """Queues the saved version of a flow for a worker. Save first so the run matches the canvas."""
-    row = await flow_store.get(session, flow_id)
-    if row is None:
-        raise HTTPException(404, "Flow not found")
+    row = writable(viewer, await flow_store.get(session, flow_id))
+    await check_run_rate(session, row.owner_id)
     doc = FlowDocument.model_validate(row, from_attributes=True)
     compiled = compile_flow(doc, REGISTRY)
     if compiled.flow is None:
@@ -62,10 +65,9 @@ async def start_run(flow_id: str, session: Session) -> RunCreated:
 
 
 @router.get("/flows/{flow_id}/runs")
-async def list_runs(flow_id: str, session: Session) -> list[RunSummary]:
+async def list_runs(flow_id: str, viewer: CurrentViewer, session: Session) -> list[RunSummary]:
     """The flow's recent runs, newest first."""
-    if await flow_store.get(session, flow_id) is None:
-        raise HTTPException(404, "Flow not found")
+    writable(viewer, await flow_store.get(session, flow_id))
     return [
         RunSummary.model_validate(r, from_attributes=True)
         for r in await store.for_flow(session, flow_id)
@@ -79,8 +81,9 @@ async def get_spending(session: Session) -> Spending:
 
 
 @router.get("/runs/{run_id}")
-async def get_run(run_id: str, session: Session) -> RunSummary:
-    return RunSummary.model_validate(await _require(session, run_id), from_attributes=True)
+async def get_run(run_id: str, viewer: CurrentViewer, session: Session) -> RunSummary:
+    run = await _require(session, run_id, viewer)
+    return RunSummary.model_validate(run, from_attributes=True)
 
 
 async def follow(
@@ -114,13 +117,14 @@ async def follow(
 @router.get("/runs/{run_id}/events")
 async def run_events(
     run_id: str,
+    viewer: CurrentViewer,
     session: Session,
     sessions: Sessions,
     last_event_id: Annotated[str | None, Header()] = None,
 ) -> StreamingResponse:
     """Server-sent events: every event so far, then new ones until the run ends. A reconnecting
     EventSource sends Last-Event-ID and gets only what it missed. A finished run replays."""
-    await _require(session, run_id)
+    await _require(session, run_id, viewer)
     after = int(last_event_id) if last_event_id and last_event_id.isdigit() else 0
 
     async def stream() -> AsyncIterator[str]:
@@ -142,8 +146,8 @@ async def run_events(
 
 
 @router.post("/runs/{run_id}/cancel", status_code=202)
-async def cancel_run(run_id: str, session: Session) -> None:
-    run = await _require(session, run_id)
+async def cancel_run(run_id: str, viewer: CurrentViewer, session: Session) -> None:
+    run = await _require(session, run_id, viewer)
     if run.status in ("queued", "running"):
         await store.request_cancel(session, run_id)
 
@@ -156,9 +160,9 @@ async def _all_events(session: AsyncSession, run_id: str) -> list[RunEvent]:
 
 
 @router.get("/runs/{run_id}/event-log")
-async def event_log(run_id: str, session: Session) -> list[RunEvent]:
+async def event_log(run_id: str, viewer: CurrentViewer, session: Session) -> list[RunEvent]:
     """Every event of a run at once, for the replay timeline."""
-    await _require(session, run_id)
+    await _require(session, run_id, viewer)
     return await _all_events(session, run_id)
 
 
@@ -167,9 +171,11 @@ def _num(value: object) -> float:
 
 
 @router.get("/runs/{run_id}/nodes/{node_id}")
-async def inspect_node(run_id: str, node_id: str, session: Session) -> NodeInspection:
+async def inspect_node(
+    run_id: str, node_id: str, viewer: CurrentViewer, session: Session
+) -> NodeInspection:
     """What one node received and produced in a run, with its logs, timing, retries and usage."""
-    await _require(session, run_id)
+    await _require(session, run_id, viewer)
     rows = await result_store.for_node(session, run_id, node_id)
     events = [e for e in await _all_events(session, run_id) if e.node_id == node_id]
     first = {e.type: e.ts for e in reversed(events)}
@@ -233,10 +239,12 @@ def _reachable(start: set[str], edges: dict[str, set[str]]) -> set[str]:
 
 
 @router.post("/runs/{run_id}/rerun", status_code=201)
-async def rerun_node(run_id: str, body: RerunRequest, session: Session) -> RunCreated:
+async def rerun_node(
+    run_id: str, body: RerunRequest, viewer: CurrentViewer, session: Session
+) -> RunCreated:
     """Runs one node again, with its inputs taken from this run's results, on the flow as it is
     saved now (so an edited prompt takes effect). With downstream, everything after it runs too."""
-    source = await _require(session, run_id)
+    source = await _require(session, run_id, viewer)
     row = await flow_store.get(session, source.flow_id)
     if row is None:
         raise HTTPException(404, "Flow not found")
@@ -272,6 +280,7 @@ async def rerun_node(run_id: str, body: RerunRequest, session: Session) -> RunCr
                 409, f"{label} has no usable result in that run, so run the whole flow instead"
             )
         seed[node_id] = found.outputs
+    await check_run_rate(session, row.owner_id)
     if refusal := daily_refusal(await spending(session)):
         raise HTTPException(429, refusal)
     label = f"Re-ran {target.label}" + (" and what follows" if body.downstream else "")
