@@ -2,7 +2,7 @@ import type { RunEvent } from "@flowforge/shared";
 import { create } from "zustand";
 
 export type NodeRunStatus =
-  "queued" | "running" | "retrying" | "succeeded" | "failed" | "skipped" | "cancelled";
+  "queued" | "running" | "retrying" | "succeeded" | "cached" | "failed" | "skipped" | "cancelled";
 
 export type RunStatus = "starting" | "running" | "succeeded" | "failed" | "cancelled";
 
@@ -38,6 +38,8 @@ export interface RunState {
   lastSeq: number;
   /** A preview played in the browser, with no model calls. */
   simulated: boolean;
+  /** A finished run being replayed on the timeline. */
+  replaying: boolean;
 }
 
 export const IDLE: RunState = {
@@ -48,12 +50,14 @@ export const IDLE: RunState = {
   summary: null,
   lastSeq: 0,
   simulated: false,
+  replaying: false,
 };
 
 const SKIP_REASONS: Record<string, string> = {
   upstream_failed: "Skipped: an earlier node failed",
   branch_not_taken: "Skipped: this branch was not taken",
   limit_reached: "Skipped: the run reached its spending limit",
+  not_rerun: "Not part of this re-run",
 };
 
 const FRESH: NodeRun = { status: "queued", text: "", tokens: 0, cost: 0 };
@@ -105,6 +109,15 @@ export function applyEvent(state: RunState, event: RunEvent): RunState {
         durationMs: num(p.durationMs),
       });
     }
+    case "node_cached":
+      return setNode({
+        status: "cached",
+        error: undefined,
+        text:
+          str(p.source) === "previous_run"
+            ? "Reused from the earlier run"
+            : "Reused a cached result",
+      });
     case "node_failed":
       return setNode({ status: "failed", error: str(p.error) });
     case "node_skipped":
@@ -135,9 +148,10 @@ export function applyEvent(state: RunState, event: RunEvent): RunState {
   }
 }
 
-export const isRunning = (s: RunState) => s.status === "starting" || s.status === "running";
+export const isRunning = (s: RunState) =>
+  !s.replaying && (s.status === "starting" || s.status === "running");
 
-const TERMINAL = new Set<NodeRunStatus>(["succeeded", "failed", "skipped", "cancelled"]);
+const TERMINAL = new Set<NodeRunStatus>(["succeeded", "cached", "failed", "skipped", "cancelled"]);
 
 export const finishedNodes = (s: RunState) =>
   Object.values(s.nodes).filter((n) => TERMINAL.has(n.status)).length;

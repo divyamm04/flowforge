@@ -408,6 +408,77 @@ function ModelField({
   );
 }
 
+/** How the engine runs this node: attempts, timeout and caching. */
+function RunSettings({ id }: { id: string }) {
+  const data = useEditor((s) => {
+    const node = s.nodes.find((n) => n.id === id);
+    return node?.type === "flow" ? node.data : undefined;
+  });
+  const updateSettings = useEditor((s) => s.updateSettings);
+  const nodeType = data ? getNodeType(data.nodeType) : undefined;
+  if (!data || !nodeType || nodeType.container) return null;
+  const settings = { ...nodeType.defaultSettings, ...data.settings };
+  const attemptsId = `${id}-attempts`;
+  const timeoutId = `${id}-timeout`;
+  return (
+    <details className="border-t border-line px-4 py-3">
+      <summary className="cursor-pointer text-sm font-medium">Run settings</summary>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <label htmlFor={attemptsId} className="space-y-1 text-sm">
+          <span className="block">Attempts</span>
+          <select
+            id={attemptsId}
+            value={settings.maxAttempts}
+            onChange={(e) => updateSettings(id, { maxAttempts: Number(e.target.value) })}
+            className={INPUT}
+          >
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label htmlFor={timeoutId} className="space-y-1 text-sm">
+          <span className="block">Timeout (seconds)</span>
+          <select
+            id={timeoutId}
+            value={settings.timeoutSeconds}
+            onChange={(e) => updateSettings(id, { timeoutSeconds: Number(e.target.value) })}
+            className={INPUT}
+          >
+            {[10, 30, 60, 120, 300, 600].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="mt-2 text-xs text-muted">
+        Retries happen only for temporary errors such as rate limits and timeouts.
+      </p>
+      <label className="mt-3 flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={settings.cache && nodeType.cacheable}
+          disabled={!nodeType.cacheable}
+          onChange={(e) => updateSettings(id, { cache: e.target.checked })}
+          className="mt-0.5 size-4 accent-[var(--accent)]"
+        />
+        <span>
+          Cache results
+          <span className="block text-xs text-muted">
+            {nodeType.cacheable
+              ? "Reuse the output when the config and inputs match an earlier run."
+              : "This node has side effects, so it always runs."}
+          </span>
+        </span>
+      </label>
+    </details>
+  );
+}
+
 function NodeSettings({ id }: { id: string }) {
   const data = useEditor((s) => {
     const node = s.nodes.find((n) => n.id === id);
@@ -477,6 +548,7 @@ function NodeSettings({ id }: { id: string }) {
           );
         })}
       </div>
+      <RunSettings id={id} />
       <div className="border-t border-line p-4">
         <button
           onClick={deleteSelection}

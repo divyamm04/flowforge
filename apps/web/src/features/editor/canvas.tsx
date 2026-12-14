@@ -12,7 +12,7 @@ import {
   type OnConnectEnd,
   type Viewport,
 } from "@xyflow/react";
-import { useCallback, type DragEvent } from "react";
+import { useCallback, type DragEvent, type ReactNode } from "react";
 import { useTheme } from "@/components/theme";
 import { notify } from "@/components/toasts";
 import { categoryColor } from "@/features/nodes/appearance";
@@ -72,7 +72,14 @@ function reportDrop(removed: number) {
     );
 }
 
-export function Canvas({ initialViewport }: { initialViewport: Viewport }) {
+export function Canvas({
+  initialViewport,
+  children,
+}: {
+  initialViewport: Viewport;
+  /** Overlays inside the canvas area, such as the inspector. */
+  children?: ReactNode;
+}) {
   const { screenToFlowPosition } = useReactFlow();
   const theme = useTheme();
   const nodes = useEditor((s) => s.nodes);
@@ -135,6 +142,7 @@ export function Canvas({ initialViewport }: { initialViewport: Viewport }) {
       </ReactFlow>
       <RunBar />
       <FpsMeter />
+      {children}
       {nodes.length === 0 && (
         <p className="pointer-events-none absolute inset-x-0 top-1/2 px-4 text-center text-muted">
           Drag a node here, click one in the library, or press Ctrl+K.

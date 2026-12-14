@@ -33,7 +33,9 @@ import { Canvas } from "./canvas";
 import { CommandPalette, type PaletteAction } from "./command-palette";
 import { NodeLibrary } from "./node-library";
 import { useProviders } from "./providers";
-import { cancelRun, resetRun, simulateRun, startRun } from "./runner";
+import { cancelRun, followRun, resetRun, simulateRun, startRun } from "./runner";
+import { Inspector } from "@/features/run/inspector";
+import { useRun } from "@/stores/run";
 import { FlowSaver } from "./saver";
 import { SettingsPanel } from "./settings-panel";
 import { ShortcutsDialog } from "./shortcuts";
@@ -106,6 +108,24 @@ function Editor({ flow }: { flow: Flow }) {
     else notify("Could not save the latest changes, so the run did not start", "error");
   }, [saver, flow.id]);
   useEffect(() => resetRun, []);
+
+  // A re-run reads the saved flow too, so an edited prompt is saved before it runs.
+  const rerun = useCallback(
+    async (nodeId: string, downstream: boolean) => {
+      const { runId } = useRun.getState();
+      if (!runId) return;
+      if (!(await saver.flush())) {
+        notify("Could not save the latest changes, so nothing ran", "error");
+        return;
+      }
+      try {
+        followRun((await api.rerun(runId, nodeId, downstream)).runId);
+      } catch (error) {
+        notify(error instanceof ApiError ? error.message : "Could not re-run the node", "error");
+      }
+    },
+    [saver],
+  );
 
   // New AI nodes start on the first provider that is set up, rather than one that is not.
   const providers = useProviders();
@@ -241,7 +261,9 @@ function Editor({ flow }: { flow: Flow }) {
       />
       <div className="flex min-h-0 flex-1">
         <NodeLibrary onAdd={addAtCenter} />
-        <Canvas initialViewport={flow.viewport} />
+        <Canvas initialViewport={flow.viewport}>
+          <Inspector onRerun={(nodeId, downstream) => void rerun(nodeId, downstream)} />
+        </Canvas>
         <SettingsPanel />
       </div>
       <CommandPalette

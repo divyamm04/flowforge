@@ -1,6 +1,7 @@
 import type { RunEvent } from "@flowforge/shared";
 import { notify } from "@/components/toasts";
 import { clearParticles, emitParticles } from "@/features/run/particles";
+import { loadReplay, stopReplay } from "@/features/run/replay";
 import { playEvents, simulateEvents } from "@/features/run/simulate";
 import { ApiError, api } from "@/lib/api";
 import { useEditor } from "@/stores/editor";
@@ -10,6 +11,7 @@ let source: EventSource | null = null;
 let stopPlayback: (() => void) | null = null;
 
 function stopListening() {
+  stopReplay();
   source?.close();
   source = null;
   stopPlayback?.();
@@ -119,13 +121,27 @@ export async function startRun(flowId: string): Promise<void> {
   }, WORKER_HINT_MS);
 }
 
-/** Shows a past run on the canvas: each node's result, as the run left it. */
-export function replayRun(runId: string) {
+/**
+ * Opens a past run on the replay timeline: the canvas shows each node's result as the run left
+ * it, and Play walks through the run again at its recorded pace.
+ */
+export async function replayRun(runId: string) {
   if (isRunning(useRun.getState())) return;
   stopListening();
   clearParticles();
+  try {
+    loadReplay(runId, await api.eventLog(runId));
+  } catch (error) {
+    notify(error instanceof ApiError ? error.message : "Could not load that run", "error");
+  }
+}
+
+/** Follows a run that was just queued, such as a re-run of one node. */
+export function followRun(runId: string) {
+  stopListening();
+  clearParticles();
   useRun.setState({ ...IDLE, runId, status: "starting" });
-  watchRun(runId, { live: false });
+  watchRun(runId, { live: true });
 }
 
 /**

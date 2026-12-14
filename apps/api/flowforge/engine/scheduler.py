@@ -39,6 +39,17 @@ RunStatus = Literal["succeeded", "failed", "cancelled"]
 MAX_BACKOFF_SECONDS = 30.0
 
 
+_WALL_START = time.time()
+_PERF_START = time.perf_counter()
+
+
+def precise_time() -> float:
+    """Unix time with sub-millisecond resolution. time.time() can advance in steps of a
+    millisecond or more (as on Windows), which gave a fast run's events identical timestamps and
+    flattened their replay."""
+    return _WALL_START + (time.perf_counter() - _PERF_START)
+
+
 @dataclass
 class EngineOptions:
     registry: NodeRegistry
@@ -47,7 +58,7 @@ class EngineOptions:
     max_concurrency: int = 8
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
     random: Callable[[], float] = random.random
-    clock: Callable[[], float] = time.time
+    clock: Callable[[], float] = field(default_factory=lambda: precise_time)
     on_result: Callable[["NodeResult"], Awaitable[None]] | None = None
     """Called with each node's inputs and outputs, so they can be stored for the inspector."""
     cache: "ResultCache | None" = None

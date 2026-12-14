@@ -1,4 +1,4 @@
-import { getNodeType, type Flow } from "@flowforge/shared";
+import { getNodeType, type Flow, type NodeSettings } from "@flowforge/shared";
 import {
   applyEdgeChanges,
   applyNodeChanges,
@@ -48,6 +48,8 @@ interface EditorState extends EditorDocument {
   /** `also` sets more keys in the same undo step, such as a model that goes with a provider. */
   updateConfig: (id: string, key: string, value: unknown, also?: Record<string, unknown>) => void;
   setFrameLabel: (id: string, label: string) => void;
+  /** Changes how the engine runs a node: retries, timeout, caching. */
+  updateSettings: (id: string, patch: Partial<NodeSettings>) => void;
   onNodesChange: (changes: NodeChange<EditorNode>[]) => void;
   onEdgesChange: (changes: EdgeChange[]) => void;
   connect: (connection: Connection) => boolean;
@@ -170,6 +172,19 @@ export const useEditor = create<EditorState>()((set, get) => ({
         revision: s.revision + 1,
       };
     }),
+
+  updateSettings: (id, patch) =>
+    set((s) => ({
+      ...record(s, `settings:${id}:${Object.keys(patch).join(",")}`),
+      nodes: s.nodes.map((n) => {
+        if (n.id !== id || n.type !== "flow") return n;
+        const defaults = getNodeType(n.data.nodeType)?.defaultSettings;
+        const current = n.data.settings ?? defaults;
+        if (!current) return n;
+        return { ...n, data: { ...n.data, settings: { ...current, ...patch } } };
+      }),
+      revision: s.revision + 1,
+    })),
 
   setFrameLabel: (id, label) =>
     set((s) => ({

@@ -254,3 +254,33 @@ Server-sent events then reached the browser only when a run ended, so a long LLM
 nothing live. The API now sends `Cache-Control: no-cache, no-transform`, which tells compression
 in between to leave the stream alone, and a test asserts the header. It went unnoticed because
 short runs end before the buffer matters.
+
+## Re-runs reuse results; they do not replay the old run
+
+"Re-run this node" queues a new run of the flow as it is saved now, so an edited prompt takes
+effect. Every node upstream of the target is seeded with its stored output from the earlier run
+instead of running again, and nodes that are neither seeded nor re-run are skipped ("Not part of
+this re-run"). The API refuses a re-run when an upstream node has no usable stored result (it
+failed, or its output was too large to keep), rather than quietly running it again. Alternative:
+re-running from the old snapshot, which would ignore the edit the user wants to test.
+
+## Caching is opt-in and keyed by content
+
+A node with "Cache results" reuses an output stored under a hash of its type, config and inputs,
+and a version number to invalidate everything when implementations change. It is off by default
+because model output varies and users should choose determinism. Nodes with side effects (HTTP
+Request, Webhook, Vector Upsert) are marked not cacheable and always run.
+
+## Replay is a pure reducer driven by a GSAP clock
+
+The canvas state at any moment is `events.slice(0, n).reduce(applyEvent)`, so replay needs no
+special state: a GSAP timeline as long as the run supplies the time, its timeScale the speed.
+Playing forward applies only the newly crossed events (with particles); scrubbing back rebuilds
+from the start. An earlier version tweened a playhead value and broke when the tween's start was
+captured at the end; driving the canvas from `timeline.time()` removed that class of bug.
+
+## Event timestamps use a high-resolution clock
+
+`time.time()` advanced in steps of about a millisecond on the development machine, so a fast run's
+events shared timestamps and replayed as one instant. The engine stamps events with wall time
+anchored once and advanced by `perf_counter`.

@@ -4,8 +4,10 @@ import type {
   FlowDocument,
   FlowSummary,
   FlowUpdate,
+  NodeInspection,
   ProviderInfo,
   RunCreated,
+  RunEvent,
   RunLimits,
   RunSummary,
   Spending,
@@ -68,4 +70,14 @@ export const api = {
   getSpending: () => request<Spending>("/spending"),
   cancelRun: (runId: string) =>
     request<void>(`/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" }),
+  eventLog: (runId: string) => request<RunEvent[]>(`/runs/${encodeURIComponent(runId)}/event-log`),
+  inspectNode: (runId: string, nodeId: string) =>
+    request<NodeInspection>(
+      `/runs/${encodeURIComponent(runId)}/nodes/${encodeURIComponent(nodeId)}`,
+    ),
+  rerun: (runId: string, nodeId: string, downstream: boolean) =>
+    request<RunCreated>(`/runs/${encodeURIComponent(runId)}/rerun`, {
+      method: "POST",
+      body: JSON.stringify({ nodeId, downstream }),
+    }),
 };

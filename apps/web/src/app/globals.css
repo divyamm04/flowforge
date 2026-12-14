@@ -214,7 +214,8 @@ button:not(:disabled) {
   --glow: var(--success);
 }
 
-.node-card[data-run="succeeded"]::before {
+.node-card[data-run="succeeded"]::before,
+.node-card[data-run="cached"]::before {
   animation: run-flash 0.9s ease-out;
 }
 
@@ -465,4 +466,58 @@ kbd {
   .node-card[data-run] {
     animation: none;
   }
+}
+
+/* Markdown in the inspector. */
+.md-body > * + * {
+  margin-top: 0.6em;
+}
+
+.md-body h1,
+.md-body h2,
+.md-body h3 {
+  font-weight: 600;
+}
+
+.md-body h1 {
+  font-size: 1.2em;
+}
+
+.md-body ul {
+  list-style: disc;
+  padding-left: 1.25em;
+}
+
+.md-body ol {
+  list-style: decimal;
+  padding-left: 1.25em;
+}
+
+.md-body code {
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-size: 0.9em;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--raised);
+}
+
+.md-body pre code {
+  display: block;
+  padding: 8px;
+  overflow-x: auto;
+}
+
+.md-body a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.md-body table {
+  border-collapse: collapse;
+}
+
+.md-body th,
+.md-body td {
+  border: 1px solid var(--line);
+  padding: 2px 6px;
 }

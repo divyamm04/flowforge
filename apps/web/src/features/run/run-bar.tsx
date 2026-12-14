@@ -14,6 +14,7 @@ import {
   type RunStatus,
 } from "@/stores/run";
 import { AnimatedNumber, formatInr, formatInt } from "./animated-number";
+import { ReplayControls } from "./replay-controls";
 
 const LABELS: Record<RunStatus, string> = {
   starting: "Starting",
@@ -71,6 +72,7 @@ export function RunBar() {
   const cost = useRun(totalCost);
   const finalMs = useRun((s) => s.summary?.durationMs);
   const running = useRun(isRunning);
+  const replaying = useRun((s) => s.replaying);
   const total = useEditor((s) => s.nodes.filter((n) => n.type === "flow").length);
   const progress = total ? Math.min(1, done / total) : 0;
 
@@ -89,6 +91,7 @@ export function RunBar() {
             <div role="status" className="flex items-center gap-3 px-3 py-2 text-sm">
               <StatusIcon status={status} />
               <span className="font-medium">
+                {replaying && <span className="font-normal text-muted">Replay · </span>}
                 {LABELS[status]}
                 {simulated && <span className="font-normal text-muted"> (preview)</span>}
               </span>
@@ -96,7 +99,7 @@ export function RunBar() {
                 {done}/{total} nodes
               </span>
               <span className="ml-auto flex items-center gap-3 text-muted">
-                <Elapsed running={running} finalMs={finalMs} />
+                {!replaying && <Elapsed running={running} finalMs={finalMs} />}
                 <span title="Tokens used">
                   <AnimatedNumber value={tokens} format={formatInt} /> tokens
                 </span>
@@ -112,14 +115,15 @@ export function RunBar() {
               ) : (
                 <button
                   onClick={resetRun}
-                  aria-label="Clear the run from the canvas"
-                  title="Clear the run from the canvas"
+                  aria-label={replaying ? "Close the replay" : "Clear the run from the canvas"}
+                  title={replaying ? "Close the replay" : "Clear the run from the canvas"}
                   className="rounded-md p-1 text-muted hover:bg-raised hover:text-text"
                 >
                   <X size={15} aria-hidden />
                 </button>
               )}
             </div>
+            {replaying && <ReplayControls />}
             <div className="h-0.5 bg-raised" aria-hidden>
               <div
                 className="h-full origin-left bg-accent transition-transform duration-300 ease-out"

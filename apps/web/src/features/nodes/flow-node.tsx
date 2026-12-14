@@ -2,7 +2,16 @@
 
 import { getNodeType, inputPorts, type NodeType, type Port } from "@flowforge/shared";
 import { Handle, NodeResizer, Position, useNodeConnections, type NodeProps } from "@xyflow/react";
-import { Check, CircleCheck, CircleMinus, CircleX, LoaderCircle, RotateCw, X } from "lucide-react";
+import {
+  Check,
+  CircleCheck,
+  CircleMinus,
+  CircleX,
+  LoaderCircle,
+  RotateCw,
+  X,
+  Zap,
+} from "lucide-react";
 import { memo, useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { FlowCanvasNode, FlowNodeData } from "@/stores/document";
 import { useFileInfo } from "@/features/editor/file-field";
@@ -99,6 +108,12 @@ function RunBadge({ status }: { status: NodeRunStatus }) {
         <X size={11} strokeWidth={3} aria-hidden />
       </span>
     );
+  if (status === "cached")
+    return (
+      <span className="run-badge bg-accent" title="Reused a result instead of running">
+        <Zap size={11} strokeWidth={3} aria-hidden />
+      </span>
+    );
   return null;
 }
 
@@ -107,6 +122,7 @@ const RUN_LABELS: Record<NodeRunStatus, string> = {
   running: "Running",
   retrying: "Retrying",
   succeeded: "Done",
+  cached: "Cached",
   failed: "Failed",
   skipped: "Skipped",
   cancelled: "Stopped",
@@ -118,6 +134,7 @@ function RunIcon({ status }: { status: NodeRunStatus }) {
   if (status === "running") return <LoaderCircle {...props} className="text-accent" />;
   if (status === "retrying") return <RotateCw {...props} className="text-accent" />;
   if (status === "succeeded") return <CircleCheck {...props} className="text-success" />;
+  if (status === "cached") return <Zap {...props} className="text-accent" />;
   if (status === "failed") return <CircleX {...props} className="text-danger" />;
   return <CircleMinus {...props} className="text-muted" />;
 }
