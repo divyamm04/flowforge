@@ -109,3 +109,12 @@ async def test_bad_nesting_rejected(client: AsyncClient) -> None:
     for nodes, frames in cases:
         body = {"name": "x", "nodes": nodes, "frames": frames}
         assert (await client.post("/api/flows", json=body)).status_code == 422, nodes
+
+
+def test_database_urls_from_hosts_work_with_the_async_driver() -> None:
+    from flowforge.db.session import async_url
+
+    neon = "postgresql://u:p@ep-x.neon.tech/db?sslmode=require&channel_binding=require"
+    assert async_url(neon) == "postgresql+asyncpg://u:p@ep-x.neon.tech/db?ssl=require"
+    assert async_url("postgres://u:p@h/db").startswith("postgresql+asyncpg://")
+    assert async_url("sqlite+aiosqlite:///x.db") == "sqlite+aiosqlite:///x.db"

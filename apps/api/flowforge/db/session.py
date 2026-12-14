@@ -12,8 +12,19 @@ from sqlalchemy.ext.asyncio import (
 from flowforge.settings import settings
 
 
+def async_url(url: str) -> str:
+    """Accepts a database URL as hosts hand it out (postgres://...?sslmode=require) and returns
+    one the async driver understands (postgresql+asyncpg://...?ssl=require)."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            url = "postgresql+asyncpg://" + url[len(prefix) :]
+    if url.startswith("postgresql+asyncpg://"):
+        url = url.replace("sslmode=", "ssl=").replace("&channel_binding=require", "")
+    return url
+
+
 def make_engine(url: str) -> AsyncEngine:
-    engine = create_async_engine(url)
+    engine = create_async_engine(async_url(url), pool_pre_ping=True)
     if engine.dialect.name == "sqlite":
 
         @event.listens_for(engine.sync_engine, "connect")

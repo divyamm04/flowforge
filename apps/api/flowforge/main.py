@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -8,6 +9,8 @@ from flowforge.api import auth, files, flows, keys, providers, runs, templates
 from flowforge.examples import seed_examples
 from flowforge.nodes import NODE_TYPES
 from flowforge.schemas import NodeType
+from flowforge.settings import settings
+from flowforge.worker import Worker
 
 logger = logging.getLogger("flowforge")
 
@@ -22,7 +25,17 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     except Exception:
         # A database without migrations yet should not stop the API from starting.
         logger.exception("could not seed the example flows")
-    yield
+    worker = (
+        asyncio.create_task(Worker(SessionLocal).run_forever())
+        if settings.run_worker_in_api
+        else None
+    )
+    try:
+        yield
+    finally:
+        if worker:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
 
 
 app = FastAPI(title="FlowForge API", lifespan=lifespan)

@@ -13,4 +13,4 @@ RUN useradd --create-home app && mkdir uploads vectors .models && chown app uplo
 USER app
 EXPOSE 8000
 # Migrations run on start, so a fresh database is ready without a separate step.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn flowforge.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn flowforge.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

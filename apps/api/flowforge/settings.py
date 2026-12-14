@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     app_url: str = "http://localhost:3100"
     # Runs a user (or one API key's flow owner) may start per minute.
     runs_per_minute: int = 20
+    # Runs the worker inside the API process, for hosts with one free web service and no
+    # background workers (such as Render's free plan). Keep it off when a separate worker runs.
+    run_worker_in_api: bool = False
     # How long POST /api/v1/flows/{id}/run waits for a result before answering "still running".
     api_wait_seconds: float = 120.0
 
