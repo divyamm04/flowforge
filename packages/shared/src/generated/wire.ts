@@ -13,11 +13,16 @@ export interface WireSchemas {
   FlowUpdate?: FlowUpdate;
   FlowVersionSummary?: FlowVersionSummary;
   JsonValue?: JsonValue;
+  NodeAttempt?: NodeAttempt;
+  NodeInspection?: NodeInspection;
+  NodeLog?: NodeLog;
+  NodeResult?: NodeResult;
   NodeSettings?: NodeSettings;
   NodeType?: NodeType;
   Port?: Port;
   Position?: Position1;
   ProviderInfo?: ProviderInfo;
+  RerunRequest?: RerunRequest;
   RunCreated?: RunCreated;
   RunEvent?: RunEvent;
   RunLimits?: RunLimits;
@@ -112,6 +117,10 @@ export interface NodeSettings {
    * Per attempt
    */
   timeoutSeconds: number;
+  /**
+   * Reuse the output of an earlier run with the same config and inputs
+   */
+  cache: boolean;
 }
 export interface FlowEdge {
   id: string;
@@ -209,6 +218,47 @@ export interface FlowVersionSummary {
   version: number;
   createdAt: string;
 }
+export interface NodeAttempt {
+  attempt: number;
+  error: string;
+  delaySeconds: number;
+}
+/**
+ * Everything the inspector shows for one node of one run.
+ */
+export interface NodeInspection {
+  nodeId: string;
+  results: NodeResult[];
+  logs: NodeLog[];
+  retries: NodeAttempt[];
+  queuedAt: number | null;
+  startedAt: number | null;
+  finishedAt: number | null;
+  tokensIn: number;
+  tokensOut: number;
+  cost: number;
+}
+/**
+ * What one node received and produced in a run. Loop children have one per item.
+ */
+export interface NodeResult {
+  iteration: number | null;
+  status: string;
+  inputs: {
+    [k: string]: JsonValue;
+  };
+  outputs: {
+    [k: string]: JsonValue;
+  };
+  error: string | null;
+  cached: boolean;
+}
+export interface NodeLog {
+  ts: number;
+  level: string;
+  message: string;
+  iteration: number | null;
+}
 export interface NodeType {
   type: string;
   category: "input" | "ai" | "data" | "logic" | "tool" | "output";
@@ -235,6 +285,10 @@ export interface NodeType {
     [k: string]: JsonValue;
   };
   defaultSettings: NodeSettings;
+  /**
+   * False for nodes with side effects, which must always run
+   */
+  cacheable: boolean;
 }
 export interface Port {
   name: string;
@@ -257,6 +311,13 @@ export interface ProviderInfo {
   models: string[];
   defaultModel: string;
   setupHint: string;
+}
+export interface RerunRequest {
+  nodeId: string;
+  /**
+   * Also re-run everything after the node
+   */
+  downstream: boolean;
 }
 export interface RunCreated {
   runId: string;
@@ -285,6 +346,7 @@ export interface RunEvent {
     | "node_failed"
     | "node_skipped"
     | "node_cancelled"
+    | "node_cached"
     | "edge_data"
     | "run_finished";
   nodeId: string | null;
@@ -309,6 +371,10 @@ export interface RunSummary {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  /**
+   * Set for re-runs, such as 'Re-ran LLM'
+   */
+  label: string | null;
 }
 /**
  * Spend in the last 24 hours, and the limits that apply. None means no limit.

@@ -1,19 +1,31 @@
 import asyncio
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from flowforge.db import flows as flow_store
+from flowforge.db import results as result_store
 from flowforge.db import runs as store
 from flowforge.db.models import RunRow
 from flowforge.db.session import get_session, get_sessions
 from flowforge.engine.compile import compile_flow
 from flowforge.limits import daily_refusal, spending
 from flowforge.nodes.registry import default_registry
-from flowforge.schemas import FlowDocument, RunCreated, RunEvent, RunSummary, Spending
+from flowforge.schemas import (
+    FlowDocument,
+    NodeAttempt,
+    NodeInspection,
+    NodeLog,
+    NodeResult,
+    RerunRequest,
+    RunCreated,
+    RunEvent,
+    RunSummary,
+    Spending,
+)
 
 router = APIRouter(tags=["runs"])
 REGISTRY = default_registry()
@@ -134,3 +146,141 @@ async def cancel_run(run_id: str, session: Session) -> None:
     run = await _require(session, run_id)
     if run.status in ("queued", "running"):
         await store.request_cancel(session, run_id)
+
+
+async def _all_events(session: AsyncSession, run_id: str) -> list[RunEvent]:
+    events: list[RunEvent] = []
+    while batch := await store.events_after(session, run_id, events[-1].seq if events else 0):
+        events.extend(batch)
+    return events
+
+
+@router.get("/runs/{run_id}/event-log")
+async def event_log(run_id: str, session: Session) -> list[RunEvent]:
+    """Every event of a run at once, for the replay timeline."""
+    await _require(session, run_id)
+    return await _all_events(session, run_id)
+
+
+def _num(value: object) -> float:
+    return float(value) if isinstance(value, int | float) else 0.0
+
+
+@router.get("/runs/{run_id}/nodes/{node_id}")
+async def inspect_node(run_id: str, node_id: str, session: Session) -> NodeInspection:
+    """What one node received and produced in a run, with its logs, timing, retries and usage."""
+    await _require(session, run_id)
+    rows = await result_store.for_node(session, run_id, node_id)
+    events = [e for e in await _all_events(session, run_id) if e.node_id == node_id]
+    first = {e.type: e.ts for e in reversed(events)}
+    finished = [e.ts for e in events if e.type in ("node_succeeded", "node_failed", "node_cached")]
+    succeeded = [e.payload for e in events if e.type == "node_succeeded"]
+    return NodeInspection(
+        node_id=node_id,
+        results=[
+            NodeResult(
+                iteration=None if r.iteration < 0 else r.iteration,
+                status=r.status,
+                inputs=r.inputs,
+                outputs=r.outputs,
+                error=r.error,
+                cached=r.cached,
+            )
+            for r in rows
+        ],
+        logs=[
+            NodeLog(
+                ts=e.ts,
+                level=str(e.payload.get("level", "info")),
+                message=str(e.payload.get("message", "")),
+                iteration=_iteration(e),
+            )
+            for e in events
+            if e.type == "node_log"
+        ],
+        retries=[
+            NodeAttempt(
+                attempt=int(_num(e.payload.get("attempt"))),
+                error=str(e.payload.get("error", "")),
+                delay_seconds=_num(e.payload.get("delaySeconds")),
+            )
+            for e in events
+            if e.type == "node_retrying"
+        ],
+        queued_at=first.get("node_queued"),
+        started_at=first.get("node_started"),
+        finished_at=max(finished) if finished else None,
+        tokens_in=int(sum(_num(p.get("tokensIn")) for p in succeeded)),
+        tokens_out=int(sum(_num(p.get("tokensOut")) for p in succeeded)),
+        cost=sum(_num(p.get("cost")) for p in succeeded),
+    )
+
+
+def _iteration(event: RunEvent) -> int | None:
+    value = event.payload.get("iteration")
+    return value if isinstance(value, int) else None
+
+
+def _reachable(start: set[str], edges: dict[str, set[str]]) -> set[str]:
+    seen: set[str] = set()
+    stack = list(start)
+    while stack:
+        for nxt in edges.get(stack.pop(), set()):
+            if nxt not in seen:
+                seen.add(nxt)
+                stack.append(nxt)
+    return seen
+
+
+@router.post("/runs/{run_id}/rerun", status_code=201)
+async def rerun_node(run_id: str, body: RerunRequest, session: Session) -> RunCreated:
+    """Runs one node again, with its inputs taken from this run's results, on the flow as it is
+    saved now (so an edited prompt takes effect). With downstream, everything after it runs too."""
+    source = await _require(session, run_id)
+    row = await flow_store.get(session, source.flow_id)
+    if row is None:
+        raise HTTPException(404, "Flow not found")
+    doc = FlowDocument.model_validate(row, from_attributes=True)
+    compiled = compile_flow(doc, REGISTRY)
+    if compiled.flow is None:
+        raise HTTPException(422, f"This flow cannot run yet: {compiled.issues[0].message}")
+    target = compiled.flow.nodes.get(body.node_id)
+    if target is None:
+        raise HTTPException(404, "That node is not in the saved flow")
+    if target.scope is not None:
+        raise HTTPException(422, "Re-run the Loop that contains this node")
+    top = {n.id for n in compiled.flow.nodes.values() if n.scope is None}
+    after: dict[str, set[str]] = {}
+    before: dict[str, set[str]] = {}
+    for e in compiled.flow.edges:
+        if not e.inner and e.source in top and e.target in top:
+            after.setdefault(e.source, set()).add(e.target)
+            before.setdefault(e.target, set()).add(e.source)
+    rerun = {target.id} | (_reachable({target.id}, after) if body.downstream else set())
+    needed = _reachable(rerun, before) - rerun
+    previous = await result_store.top_level(session, run_id)
+    seed: dict[str, Any] = {}
+    for node_id in sorted(needed):
+        found = previous.get(node_id)
+        if (
+            found is None
+            or found.status != "succeeded"
+            or not result_store.is_complete(found.outputs)
+        ):
+            label = compiled.flow.nodes[node_id].label
+            raise HTTPException(
+                409, f"{label} has no usable result in that run, so run the whole flow instead"
+            )
+        seed[node_id] = found.outputs
+    if refusal := daily_refusal(await spending(session)):
+        raise HTTPException(429, refusal)
+    label = f"Re-ran {target.label}" + (" and what follows" if body.downstream else "")
+    run = await store.create(
+        session,
+        row,
+        doc.model_dump(mode="json", by_alias=True),
+        seed=seed,
+        rerun=sorted(rerun),
+        label=label,
+    )
+    return RunCreated(run_id=run.id)

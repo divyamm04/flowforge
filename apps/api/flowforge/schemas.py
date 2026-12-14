@@ -59,6 +59,10 @@ class NodeSettings(Wire):
         default=1.0, ge=0, le=60, description="First retry delay; doubles each retry"
     )
     timeout_seconds: float = Field(default=60, gt=0, le=600, description="Per attempt")
+    cache: bool = Field(
+        default=False,
+        description="Reuse the output of an earlier run with the same config and inputs",
+    )
 
 
 class NodeType(Wire):
@@ -77,6 +81,9 @@ class NodeType(Wire):
     config_schema: dict[str, Any] = {}
     default_config: dict[str, JsonValue] = {}
     default_settings: NodeSettings = NodeSettings()
+    cacheable: bool = Field(
+        default=True, description="False for nodes with side effects, which must always run"
+    )
 
 
 class Position(Wire):
@@ -212,6 +219,7 @@ EventType = Literal[
     "node_failed",
     "node_skipped",
     "node_cancelled",
+    "node_cached",
     "edge_data",
     "run_finished",
 ]
@@ -286,6 +294,51 @@ class RunSummary(Wire):
     created_at: UtcDatetime
     started_at: UtcDatetime | None = None
     finished_at: UtcDatetime | None = None
+    label: str | None = Field(default=None, description="Set for re-runs, such as 'Re-ran LLM'")
+
+
+class RerunRequest(Wire):
+    node_id: str
+    downstream: bool = Field(default=False, description="Also re-run everything after the node")
+
+
+class NodeResult(Wire):
+    """What one node received and produced in a run. Loop children have one per item."""
+
+    iteration: int | None = None
+    status: str
+    inputs: dict[str, JsonValue] = {}
+    outputs: dict[str, JsonValue] = {}
+    error: str | None = None
+    cached: bool = False
+
+
+class NodeLog(Wire):
+    ts: float
+    level: str
+    message: str
+    iteration: int | None = None
+
+
+class NodeAttempt(Wire):
+    attempt: int
+    error: str
+    delay_seconds: float
+
+
+class NodeInspection(Wire):
+    """Everything the inspector shows for one node of one run."""
+
+    node_id: str
+    results: list[NodeResult]
+    logs: list[NodeLog]
+    retries: list[NodeAttempt]
+    queued_at: float | None = None
+    started_at: float | None = None
+    finished_at: float | None = None
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost: float = 0.0
 
 
 class FlowVersionSummary(Wire):

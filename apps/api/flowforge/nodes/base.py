@@ -100,6 +100,7 @@ def define(
     dynamic_inputs_from: str | None = None,
     container: bool = False,
     settings: NodeSettings | None = None,
+    cacheable: bool = True,
 ) -> NodeType:
     CONFIG_MODELS[type_] = config
     return NodeType(
@@ -115,6 +116,7 @@ def define(
         config_schema=config.model_json_schema(by_alias=True),
         default_config=config().model_dump(mode="json", by_alias=True),
         default_settings=settings or NodeSettings(),
+        cacheable=cacheable,
     )
 
 

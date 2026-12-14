@@ -12,13 +12,15 @@ as long as one input arrives.
 """
 
 import asyncio
+import hashlib
+import json
 import logging
 import random
 import time
 from collections import defaultdict
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from flowforge.engine.compile import CompiledFlow, RunEdge, RunNode
 from flowforge.engine.context import NodeContext, Usage
@@ -46,6 +48,45 @@ class EngineOptions:
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
     random: Callable[[], float] = random.random
     clock: Callable[[], float] = time.time
+    on_result: Callable[["NodeResult"], Awaitable[None]] | None = None
+    """Called with each node's inputs and outputs, so they can be stored for the inspector."""
+    cache: "ResultCache | None" = None
+    seed: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """Outputs from an earlier run, used instead of running these top-level nodes (re-runs)."""
+    rerun: set[str] | None = None
+    """When set, top-level nodes outside it that are not seeded are skipped (re-runs)."""
+
+
+@dataclass
+class NodeResult:
+    node_id: str
+    iteration: int | None
+    status: str
+    inputs: dict[str, Any]
+    outputs: dict[str, Any]
+    error: str | None
+    cached: bool
+
+
+class ResultCache(Protocol):
+    async def get(self, key: str) -> dict[str, Any] | None: ...
+    async def put(self, key: str, outputs: dict[str, Any]) -> None: ...
+
+
+# Bump to invalidate every cached result, for example when node implementations change.
+CACHE_VERSION = 1
+
+
+def cache_key(node: RunNode, inputs: Mapping[str, Any]) -> str:
+    """Same node type, config and inputs give the same key, so the same output can be reused."""
+    payload = {
+        "v": CACHE_VERSION,
+        "type": node.type.type,
+        "config": node.config.model_dump(mode="json"),
+        "inputs": inputs,
+    }
+    text = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -147,6 +188,44 @@ class _Engine:
         if self.limit_error is None:
             self.limit_error = self.options.budget.tokens_reached()
         return LimitReached(self.limit_error)
+
+    def cache_key_for(self, node: RunNode, inputs: Mapping[str, Any]) -> str | None:
+        cacheable = node.settings.cache and node.type.cacheable and not node.container
+        return cache_key(node, inputs) if cacheable and self.options.cache else None
+
+    async def cached(self, key: str | None) -> dict[str, Any] | None:
+        if key is None or self.options.cache is None:
+            return None
+        try:
+            return await self.options.cache.get(key)
+        except Exception:
+            logger.exception("cache lookup failed; running the node instead")
+            return None
+
+    async def record(
+        self, node: RunNode, inputs: dict[str, Any], outcome: "Outcome", iteration: int | None
+    ) -> None:
+        if outcome.status not in ("succeeded", "failed"):
+            return
+        fresh = outcome.status == "succeeded" and outcome.reason is None
+        key = self.cache_key_for(node, inputs) if fresh else None
+        if key and self.options.cache:
+            try:
+                await self.options.cache.put(key, outcome.outputs)
+            except Exception:
+                logger.exception("could not store %s in the cache", node.id)
+        if self.options.on_result:
+            await self.options.on_result(
+                NodeResult(
+                    node_id=node.id,
+                    iteration=iteration,
+                    status=outcome.status,
+                    inputs=inputs,
+                    outputs=outcome.outputs,
+                    error=outcome.reason if outcome.status == "failed" else None,
+                    cached=outcome.reason in ("cached", "reused"),
+                )
+            )
 
     def backoff(self, node: RunNode, attempt: int) -> float:
         """Exponential backoff with jitter, so parallel retries do not all arrive together."""
@@ -315,6 +394,7 @@ class _ScopeRun:
         self.live: dict[tuple[str, str], list[tuple[int, Any]]] = defaultdict(list)
         self.dead: dict[tuple[str, str], list[str]] = defaultdict(list)
         self.outcomes: dict[str, Outcome] = {}
+        self.inputs: dict[str, dict[str, Any]] = {}
         self.started: set[str] = set()
         self.tasks: dict[asyncio.Task[Outcome], RunNode] = {}
         self.result: Any = None
@@ -369,6 +449,18 @@ class _ScopeRun:
         if node.id in self.started:
             return
         self.started.add(node.id)
+        engine, top = self.engine, self.scope is None
+        if top and node.id in engine.options.seed:
+            # A re-run reuses this node's output from the earlier run.
+            await engine.emit("node_cached", node_id=node.id, source="previous_run")
+            await self._finish(
+                node, Outcome("succeeded", dict(engine.options.seed[node.id]), "reused")
+            )
+            return
+        if top and engine.options.rerun is not None and node.id not in engine.options.rerun:
+            await engine.emit("node_skipped", node_id=node.id, reason="not_rerun")
+            await self._finish(node, Outcome("skipped", reason="not_rerun"))
+            return
         reason = "limit_reached" if self.engine.limit_error else self._skip_reason(node)
         if reason:
             await self.engine.emit("node_skipped", node_id=node.id, reason=reason, **self._extra)
@@ -378,6 +470,12 @@ class _ScopeRun:
             inputs = self._inputs(node)
         except NodeError as e:
             await self._finish(node, await self.engine._fail(node, str(e), 1, self._extra))
+            return
+        self.inputs[node.id] = inputs
+        hit = await engine.cached(engine.cache_key_for(node, inputs))
+        if hit is not None:
+            await engine.emit("node_cached", node_id=node.id, source="cache", **self._extra)
+            await self._finish(node, Outcome("succeeded", hit, "cached"))
             return
         await self.engine.emit("node_queued", node_id=node.id, **self._extra)
         run = self.engine.run_loop if node.container else self.engine.run_node
@@ -397,6 +495,7 @@ class _ScopeRun:
 
     async def _finish(self, node: RunNode, outcome: Outcome) -> None:
         self.outcomes[node.id] = outcome
+        await self.engine.record(node, self.inputs.get(node.id, {}), outcome, self.iteration)
         if outcome.status == "failed" and not self.failed:
             self.failed = True
             self.failure = f"{node.label}: {outcome.reason}"

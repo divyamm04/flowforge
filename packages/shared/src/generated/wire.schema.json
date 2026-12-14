@@ -480,6 +480,228 @@
       "type": "object"
     },
     "JsonValue": {},
+    "NodeAttempt": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "error": {
+          "title": "Error",
+          "type": "string"
+        },
+        "delaySeconds": {
+          "title": "Delayseconds",
+          "type": "number"
+        }
+      },
+      "required": [
+        "attempt",
+        "error",
+        "delaySeconds"
+      ],
+      "title": "NodeAttempt",
+      "type": "object"
+    },
+    "NodeInspection": {
+      "additionalProperties": false,
+      "description": "Everything the inspector shows for one node of one run.",
+      "properties": {
+        "nodeId": {
+          "title": "Nodeid",
+          "type": "string"
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/NodeResult"
+          },
+          "title": "Results",
+          "type": "array"
+        },
+        "logs": {
+          "items": {
+            "$ref": "#/$defs/NodeLog"
+          },
+          "title": "Logs",
+          "type": "array"
+        },
+        "retries": {
+          "items": {
+            "$ref": "#/$defs/NodeAttempt"
+          },
+          "title": "Retries",
+          "type": "array"
+        },
+        "queuedAt": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Queuedat"
+        },
+        "startedAt": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Startedat"
+        },
+        "finishedAt": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finishedat"
+        },
+        "tokensIn": {
+          "default": 0,
+          "title": "Tokensin",
+          "type": "integer"
+        },
+        "tokensOut": {
+          "default": 0,
+          "title": "Tokensout",
+          "type": "integer"
+        },
+        "cost": {
+          "default": 0.0,
+          "title": "Cost",
+          "type": "number"
+        }
+      },
+      "required": [
+        "nodeId",
+        "results",
+        "logs",
+        "retries",
+        "queuedAt",
+        "startedAt",
+        "finishedAt",
+        "tokensIn",
+        "tokensOut",
+        "cost"
+      ],
+      "title": "NodeInspection",
+      "type": "object"
+    },
+    "NodeLog": {
+      "additionalProperties": false,
+      "properties": {
+        "ts": {
+          "title": "Ts",
+          "type": "number"
+        },
+        "level": {
+          "title": "Level",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "iteration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Iteration"
+        }
+      },
+      "required": [
+        "ts",
+        "level",
+        "message",
+        "iteration"
+      ],
+      "title": "NodeLog",
+      "type": "object"
+    },
+    "NodeResult": {
+      "additionalProperties": false,
+      "description": "What one node received and produced in a run. Loop children have one per item.",
+      "properties": {
+        "iteration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Iteration"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "default": {},
+          "title": "Inputs",
+          "type": "object"
+        },
+        "outputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "default": {},
+          "title": "Outputs",
+          "type": "object"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "cached": {
+          "default": false,
+          "title": "Cached",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "iteration",
+        "status",
+        "inputs",
+        "outputs",
+        "error",
+        "cached"
+      ],
+      "title": "NodeResult",
+      "type": "object"
+    },
     "NodeSettings": {
       "additionalProperties": false,
       "description": "How the engine runs a node. Not part of the node's own config.",
@@ -507,12 +729,19 @@
           "maximum": 600,
           "title": "Timeoutseconds",
           "type": "number"
+        },
+        "cache": {
+          "default": false,
+          "description": "Reuse the output of an earlier run with the same config and inputs",
+          "title": "Cache",
+          "type": "boolean"
         }
       },
       "required": [
         "maxAttempts",
         "backoffSeconds",
-        "timeoutSeconds"
+        "timeoutSeconds",
+        "cache"
       ],
       "title": "NodeSettings",
       "type": "object"
@@ -603,8 +832,15 @@
           "default": {
             "maxAttempts": 1,
             "backoffSeconds": 1.0,
-            "timeoutSeconds": 60.0
+            "timeoutSeconds": 60.0,
+            "cache": false
           }
+        },
+        "cacheable": {
+          "default": true,
+          "description": "False for nodes with side effects, which must always run",
+          "title": "Cacheable",
+          "type": "boolean"
         }
       },
       "required": [
@@ -619,7 +855,8 @@
         "container",
         "configSchema",
         "defaultConfig",
-        "defaultSettings"
+        "defaultSettings",
+        "cacheable"
       ],
       "title": "NodeType",
       "type": "object"
@@ -740,6 +977,27 @@
       "title": "ProviderInfo",
       "type": "object"
     },
+    "RerunRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "nodeId": {
+          "title": "Nodeid",
+          "type": "string"
+        },
+        "downstream": {
+          "default": false,
+          "description": "Also re-run everything after the node",
+          "title": "Downstream",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "nodeId",
+        "downstream"
+      ],
+      "title": "RerunRequest",
+      "type": "object"
+    },
     "RunCreated": {
       "additionalProperties": false,
       "properties": {
@@ -784,6 +1042,7 @@
             "node_failed",
             "node_skipped",
             "node_cancelled",
+            "node_cached",
             "edge_data",
             "run_finished"
           ],
@@ -972,6 +1231,19 @@
           ],
           "default": null,
           "title": "Finishedat"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set for re-runs, such as 'Re-ran LLM'",
+          "title": "Label"
         }
       },
       "required": [
@@ -986,7 +1258,8 @@
         "cost",
         "createdAt",
         "startedAt",
-        "finishedAt"
+        "finishedAt",
+        "label"
       ],
       "title": "RunSummary",
       "type": "object"

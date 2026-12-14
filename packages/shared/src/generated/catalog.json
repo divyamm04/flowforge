@@ -89,8 +89,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
-      }
+        "timeoutSeconds": 60.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "file_upload",
@@ -145,8 +147,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
-      }
+        "timeoutSeconds": 60.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "url_fetch",
@@ -194,8 +198,10 @@
       "defaultSettings": {
         "maxAttempts": 3,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 120.0
-      }
+        "timeoutSeconds": 120.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "manual_trigger",
@@ -238,8 +244,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
-      }
+        "timeoutSeconds": 60.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "llm",
@@ -314,8 +322,10 @@
       "defaultSettings": {
         "maxAttempts": 3,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 120.0
-      }
+        "timeoutSeconds": 120.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "embeddings",
@@ -370,8 +380,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 600.0
-      }
+        "timeoutSeconds": 600.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "classifier",
@@ -463,8 +475,10 @@
       "defaultSettings": {
         "maxAttempts": 3,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 120.0
-      }
+        "timeoutSeconds": 120.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "extractor",
@@ -549,8 +563,10 @@
       "defaultSettings": {
         "maxAttempts": 3,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 120.0
-      }
+        "timeoutSeconds": 120.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "text_splitter",
@@ -608,8 +624,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
-      }
+        "timeoutSeconds": 60.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "vector_upsert",
@@ -667,8 +685,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
-      }
+        "timeoutSeconds": 60.0,
+        "cache": false
+      },
+      "cacheable": false
     },
     {
       "type": "vector_search",
@@ -755,8 +775,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 600.0
-      }
+        "timeoutSeconds": 600.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "merge",
@@ -822,8 +844,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
-      }
+        "timeoutSeconds": 60.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "template",
@@ -864,8 +888,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
-      }
+        "timeoutSeconds": 60.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "json_path",
@@ -914,8 +940,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
-      }
+        "timeoutSeconds": 60.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "if_else",
@@ -993,8 +1021,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
-      }
+        "timeoutSeconds": 60.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "loop",
@@ -1060,8 +1090,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
-      }
+        "timeoutSeconds": 60.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "http_request",
@@ -1139,8 +1171,10 @@
       "defaultSettings": {
         "maxAttempts": 3,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 120.0
-      }
+        "timeoutSeconds": 120.0,
+        "cache": false
+      },
+      "cacheable": false
     },
     {
       "type": "text_output",
@@ -1179,8 +1213,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
-      }
+        "timeoutSeconds": 60.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "json_output",
@@ -1211,8 +1247,10 @@
       "defaultSettings": {
         "maxAttempts": 1,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 60.0
-      }
+        "timeoutSeconds": 60.0,
+        "cache": false
+      },
+      "cacheable": true
     },
     {
       "type": "webhook",
@@ -1251,8 +1289,10 @@
       "defaultSettings": {
         "maxAttempts": 3,
         "backoffSeconds": 1.0,
-        "timeoutSeconds": 120.0
-      }
+        "timeoutSeconds": 120.0,
+        "cache": false
+      },
+      "cacheable": false
     }
   ]
 }

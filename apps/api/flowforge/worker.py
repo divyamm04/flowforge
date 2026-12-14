@@ -23,11 +23,12 @@ from typing import Any
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from flowforge.db import results as result_store
 from flowforge.db import runs as store
 from flowforge.db.models import RunRow
 from flowforge.engine.compile import compile_flow
 from flowforge.engine.registry import NodeRegistry
-from flowforge.engine.scheduler import EngineOptions, run_flow
+from flowforge.engine.scheduler import EngineOptions, NodeResult, run_flow
 from flowforge.limits import budget_for, spending
 from flowforge.nodes.registry import default_registry
 from flowforge.providers.base import ProviderRegistry
@@ -130,6 +131,7 @@ class Worker:
 
     async def _execute(self, run: RunRow) -> None:
         pending: list[RunEvent] = []
+        results: list[NodeResult] = []
         finished: dict[str, Any] = {}
         last_seq = 0
 
@@ -140,10 +142,15 @@ class Worker:
             if event.type == "run_finished":
                 finished.update(event.payload)
 
+        async def on_result(result: NodeResult) -> None:
+            results.append(result)
+
         async def flush(final: bool = False) -> None:
             batch = pending[:]
+            done = results[:]
             async with self.sessions() as session:
                 await store.append(session, batch)
+                await result_store.save(session, run.id, done)
                 if final:
                     status = str(finished.get("status") or "failed")
                     error = finished.get("error")
@@ -151,6 +158,7 @@ class Worker:
                 await session.commit()
             # Dropped only once written, so a failed write is tried again with the next batch.
             del pending[: len(batch)]
+            del results[: len(done)]
 
         stopping = asyncio.Event()
 
@@ -158,7 +166,7 @@ class Worker:
             while not stopping.is_set():
                 with suppress(TimeoutError):
                     await asyncio.wait_for(stopping.wait(), self.flush_seconds)
-                if pending and not stopping.is_set():
+                if (pending or results) and not stopping.is_set():
                     try:
                         await flush()
                     except IntegrityError:
@@ -171,7 +179,7 @@ class Worker:
 
         flusher = asyncio.create_task(flush_often())
         try:
-            await self._run(run, sink)
+            await self._run(run, sink, on_result)
         except asyncio.CancelledError:
             pass  # The engine has recorded run_finished with status "cancelled".
         except Exception as e:
@@ -191,7 +199,12 @@ class Worker:
             except Exception:
                 logger.exception("could not record the end of %s", run.id)
 
-    async def _run(self, run: RunRow, sink: Callable[[RunEvent], Any]) -> None:
+    async def _run(
+        self,
+        run: RunRow,
+        sink: Callable[[RunEvent], Any],
+        on_result: Callable[[NodeResult], Any] | None = None,
+    ) -> None:
         doc = FlowDocument.model_validate(run.snapshot)
         compiled = compile_flow(doc, self.registry)
         if compiled.flow is None:
@@ -202,7 +215,15 @@ class Worker:
         async with self.sessions() as session:
             spent = await spending(session)
         budget = budget_for(RunLimits.model_validate(run.limits or {}), spent)
-        options = EngineOptions(registry=self.registry, providers=self.providers(), budget=budget)
+        options = EngineOptions(
+            registry=self.registry,
+            providers=self.providers(),
+            budget=budget,
+            on_result=on_result,
+            cache=result_store.DbCache(self.sessions),
+            seed=run.seed or {},
+            rerun=set(run.rerun) if run.rerun is not None else None,
+        )
         await run_flow(compiled.flow, run_id=run.id, sink=sink, options=options)
 
 

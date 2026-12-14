@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from flowforge.db.models import FlowRow, RunEventRow, RunRow, SpendRow
+from flowforge.db.models import FlowRow, NodeResultRow, RunEventRow, RunRow, SpendRow
 from flowforge.schemas import RunEvent
 
 KEEP_PER_FLOW = 50
@@ -19,9 +19,23 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-async def create(session: AsyncSession, flow: FlowRow, snapshot: dict[str, Any]) -> RunRow:
+async def create(
+    session: AsyncSession,
+    flow: FlowRow,
+    snapshot: dict[str, Any],
+    *,
+    seed: dict[str, Any] | None = None,
+    rerun: list[str] | None = None,
+    label: str | None = None,
+) -> RunRow:
     row = RunRow(
-        flow_id=flow.id, flow_version=flow.version, snapshot=snapshot, limits=flow.limits or {}
+        flow_id=flow.id,
+        flow_version=flow.version,
+        snapshot=snapshot,
+        limits=flow.limits or {},
+        seed=seed or {},
+        rerun=rerun,
+        label=label,
     )
     session.add(row)
     await session.flush()
@@ -41,6 +55,7 @@ async def _prune(session: AsyncSession, flow_id: str) -> None:
     stale = list(await session.scalars(old))
     if stale:
         await session.execute(delete(RunEventRow).where(RunEventRow.run_id.in_(stale)))
+        await session.execute(delete(NodeResultRow).where(NodeResultRow.run_id.in_(stale)))
         await session.execute(delete(RunRow).where(RunRow.id.in_(stale)))
 
 

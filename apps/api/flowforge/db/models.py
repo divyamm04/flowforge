@@ -67,6 +67,36 @@ class RunRow(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    # Re-runs only: outputs reused from the earlier run, and the nodes to run again.
+    seed: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
+    rerun: Mapped[list[str] | None] = mapped_column(JSON, default=None)
+    label: Mapped[str | None] = mapped_column(String(160), default=None)
+
+
+class NodeResultRow(Base):
+    """What one node received and produced in a run, for the inspector and for re-runs."""
+
+    __tablename__ = "node_results"
+
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True)
+    node_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # -1 for a node outside any Loop, so the key never holds NULL.
+    iteration: Mapped[int] = mapped_column(primary_key=True)
+    status: Mapped[str] = mapped_column(String(16))
+    inputs: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    outputs: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    error: Mapped[str | None] = mapped_column(Text, default=None)
+    cached: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class CacheRow(Base):
+    """Node outputs keyed by a hash of node type, config and inputs."""
+
+    __tablename__ = "node_cache"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    outputs: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class SpendRow(Base):
