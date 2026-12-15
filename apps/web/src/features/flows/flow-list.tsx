@@ -108,7 +108,7 @@ export function FlowList() {
     <main className="mx-auto max-w-3xl px-4 py-12">
       <nav aria-label="Main" className="mb-10 flex items-center justify-between gap-3">
         <Link href="/" className="mr-auto flex items-center gap-2 font-semibold">
-          <BrandMark size={22} className="text-accent" /> FlowForge
+          <BrandMark size={24} className="text-accent" /> FlowForge
         </Link>
         <Account />
         <ThemeToggle className="rounded-md p-2 text-muted hover:bg-raised hover:text-text" />

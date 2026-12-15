@@ -49,7 +49,7 @@ export function Landing() {
         <div className="mx-auto max-w-5xl rounded-2xl border border-white/10 bg-surface/70 shadow-lg shadow-black/20 backdrop-blur-xl">
           <nav aria-label="Main" className="flex h-14 items-center gap-2 px-4 text-text">
             <Link href="/" className="mr-auto flex items-center gap-2 font-semibold">
-              <BrandMark size={22} className="text-accent" />
+              <BrandMark size={24} className="text-accent" />
               FlowForge
             </Link>
             <a
