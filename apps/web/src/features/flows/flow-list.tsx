@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { BrandMark } from "@/components/brand-mark";
+import { ServerWaking } from "@/components/server-wait";
 import { ThemeToggle } from "@/components/theme";
 import { notify } from "@/components/toasts";
 import { ApiError, api } from "@/lib/api";
@@ -114,6 +115,22 @@ export function FlowList() {
         <ThemeToggle className="rounded-md p-2 text-muted hover:bg-raised hover:text-text" />
       </nav>
 
+      <ServerWaking waiting={me.isPending || flows.isPending} className="mb-8" />
+      {(me.isError || flows.isError) && (
+        <div role="alert" className="mb-8 rounded-md border border-danger p-4 text-sm">
+          <p>Could not reach the server. If it was asleep, it may still be starting up.</p>
+          <button
+            className="mt-3 underline"
+            onClick={() => {
+              void me.refetch();
+              void flows.refetch();
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
       {signedIn && (
         <>
           <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -148,15 +165,6 @@ export function FlowList() {
             </div>
           </header>
 
-          {flows.isPending && <p className="text-muted">Loading your flows…</p>}
-          {flows.isError && (
-            <div role="alert" className="rounded-md border border-danger p-4 text-sm">
-              <p>Could not load flows. Check that the API is running on port 8000.</p>
-              <button className="mt-3 underline" onClick={() => void flows.refetch()}>
-                Try again
-              </button>
-            </div>
-          )}
           {flows.isSuccess && own.length === 0 && (
             <p className="rounded-lg border border-dashed border-line p-6 text-muted">
               No flows yet. Start from a template below, open an example, or create an empty flow.

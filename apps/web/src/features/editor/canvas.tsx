@@ -12,7 +12,7 @@ import {
   type OnConnectEnd,
   type Viewport,
 } from "@xyflow/react";
-import { useCallback, type DragEvent, type ReactNode } from "react";
+import { useCallback, useState, type DragEvent, type ReactNode } from "react";
 import { useTheme } from "@/components/theme";
 import { notify } from "@/components/toasts";
 import { categoryColor } from "@/features/nodes/appearance";
@@ -87,6 +87,7 @@ export function Canvas({
   const onNodesChange = useEditor((s) => s.onNodesChange);
   const onEdgesChange = useEditor((s) => s.onEdgesChange);
   const connect = useEditor((s) => s.connect);
+  const [narrow] = useState(() => typeof window !== "undefined" && window.innerWidth < 768);
 
   const onDrop = useCallback(
     (event: DragEvent) => {
@@ -125,6 +126,8 @@ export function Canvas({
         }
         isValidConnection={isValidConnection}
         defaultViewport={initialViewport}
+        // A saved viewport is from a desktop screen; on a phone, show the whole flow instead.
+        fitView={narrow}
         deleteKeyCode={null}
         selectionKeyCode="Shift"
         multiSelectionKeyCode={["Control", "Meta"]}

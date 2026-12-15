@@ -33,6 +33,7 @@ import { VersionsDialog } from "./versions-dialog";
 import { stressTestFlow } from "@/features/run/stress";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ServerWaking } from "@/components/server-wait";
 import { toggleTheme } from "@/components/theme";
 import { notify } from "@/components/toasts";
 import { ApiError, api } from "@/lib/api";
@@ -398,14 +399,19 @@ export function EditorPage({ flowId }: { flowId: string }) {
           <p>
             {flow.error instanceof ApiError && flow.error.status === 404
               ? "This flow does not exist. It may have been deleted."
-              : "Could not load this flow. Check that the API is running."}
+              : "Could not load this flow. If the server was asleep, it may still be starting up."}
           </p>
-          <Link href="/flows" className="mt-3 inline-block text-text underline">
-            Back to all flows
-          </Link>
+          <div className="mt-3 flex justify-center gap-4 text-text">
+            <button className="underline" onClick={() => void flow.refetch()}>
+              Try again
+            </button>
+            <Link href="/flows" className="underline">
+              Back to all flows
+            </Link>
+          </div>
         </div>
       ) : (
-        <p>Loading flow…</p>
+        <ServerWaking waiting className="max-w-md text-center" />
       )}
     </main>
   );

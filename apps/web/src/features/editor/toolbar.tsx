@@ -104,60 +104,63 @@ export function Toolbar({
         className="min-w-0 flex-1 rounded-md bg-transparent px-2 py-1 font-medium hover:bg-raised"
       />
       {readOnly ? (
-        <span className="text-sm text-muted">Read-only</span>
+        <span className="hidden text-sm text-muted sm:inline">Read-only</span>
       ) : (
         <StatusText status={status} onRetry={onSave} />
       )}
-      <div className="mx-1 h-6 w-px bg-line" aria-hidden />
-      <button
-        onClick={undo}
-        disabled={!canUndo}
-        aria-label="Undo"
-        title="Undo (Ctrl+Z)"
-        className={ICON_BUTTON}
-      >
-        <Undo2 size={17} aria-hidden />
-      </button>
-      <button
-        onClick={redo}
-        disabled={!canRedo}
-        aria-label="Redo"
-        title="Redo (Ctrl+Shift+Z)"
-        className={ICON_BUTTON}
-      >
-        <Redo2 size={17} aria-hidden />
-      </button>
-      <button
-        onClick={onLayout}
-        aria-label="Auto-layout"
-        title="Auto-layout (Shift+L)"
-        className={ICON_BUTTON}
-      >
-        <LayoutDashboard size={17} aria-hidden />
-      </button>
-      <button
-        onClick={onPalette}
-        aria-label="Command palette"
-        title="Command palette (Ctrl+K)"
-        className={ICON_BUTTON}
-      >
-        <CommandIcon size={17} aria-hidden />
-      </button>
-      <button
-        onClick={onShortcuts}
-        aria-label="Keyboard shortcuts"
-        title="Keyboard shortcuts (?)"
-        className={ICON_BUTTON}
-      >
-        <Keyboard size={17} aria-hidden />
-      </button>
-      <ThemeToggle className={ICON_BUTTON} />
-      {!readOnly && (
-        <>
-          <RunLimitsMenu flowId={flowId} initial={limits} className={ICON_BUTTON} />
-          <RunHistory flowId={flowId} className={ICON_BUTTON} />
-        </>
-      )}
+      {/* Editing tools that need a keyboard and room; phones get the run buttons only. */}
+      <div className="hidden items-center gap-2 md:flex">
+        <div className="mx-1 h-6 w-px bg-line" aria-hidden />
+        <button
+          onClick={undo}
+          disabled={!canUndo}
+          aria-label="Undo"
+          title="Undo (Ctrl+Z)"
+          className={ICON_BUTTON}
+        >
+          <Undo2 size={17} aria-hidden />
+        </button>
+        <button
+          onClick={redo}
+          disabled={!canRedo}
+          aria-label="Redo"
+          title="Redo (Ctrl+Shift+Z)"
+          className={ICON_BUTTON}
+        >
+          <Redo2 size={17} aria-hidden />
+        </button>
+        <button
+          onClick={onLayout}
+          aria-label="Auto-layout"
+          title="Auto-layout (Shift+L)"
+          className={ICON_BUTTON}
+        >
+          <LayoutDashboard size={17} aria-hidden />
+        </button>
+        <button
+          onClick={onPalette}
+          aria-label="Command palette"
+          title="Command palette (Ctrl+K)"
+          className={ICON_BUTTON}
+        >
+          <CommandIcon size={17} aria-hidden />
+        </button>
+        <button
+          onClick={onShortcuts}
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+          className={ICON_BUTTON}
+        >
+          <Keyboard size={17} aria-hidden />
+        </button>
+        <ThemeToggle className={ICON_BUTTON} />
+        {!readOnly && (
+          <>
+            <RunLimitsMenu flowId={flowId} initial={limits} className={ICON_BUTTON} />
+            <RunHistory flowId={flowId} className={ICON_BUTTON} />
+          </>
+        )}
+      </div>
       {readOnly ? (
         <button
           onClick={onPreview}
