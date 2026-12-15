@@ -112,7 +112,7 @@ To run real models, put a free key in `apps/api/.env` (`GROQ_API_KEY` from conso
 With Docker: `docker compose up --build` runs Postgres (with pgvector), the API, a worker and the
 web app on the same ports.
 
-To host it for free (Neon and Render), see [`docs/deploy.md`](docs/deploy.md).
+To host it for free (Vercel, Render and Neon), see [`docs/deploy.md`](docs/deploy.md).
 
 ## Checks
 
