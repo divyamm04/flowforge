@@ -15,8 +15,9 @@ test("landing page renders its effects and leads to the editor", async ({ page }
 
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Wire AI pipelines");
-  await page.waitForTimeout(2500);
-  await expect(page.locator("main canvas").first()).toBeVisible();
+  // The hero is static: its drawing is SVG, there from the first paint.
+  await expect(page.locator("main section").first().locator("svg").first()).toBeVisible();
+  await page.waitForTimeout(1500);
   await page.screenshot({ path: "test-results/landing-hero.png" });
 
   await page.locator("#editor").scrollIntoViewIfNeeded();

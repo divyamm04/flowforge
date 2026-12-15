@@ -89,22 +89,18 @@ Alternative: dagre, which is smaller but does not lay out nested graphs.
 
 ## Heavy visuals only on the landing page
 
-ShaderGradient, React Three Fiber, Vanta, Liquid Metal, liquid glass and Lenis appear only on the
-landing page. In the editor they would compete with React Flow for the GPU during runs and break
-scroll-to-zoom. The landing page measured 60 fps in every section on an Intel UHD iGPU
-(`benchmarks/landing-fps.ts`). Each WebGL piece is loaded lazily, unmounts or pauses off screen, and
-has a static fallback.
+Vanta and Lenis appear only on the landing page. In the editor they would compete with React Flow
+for the GPU during runs and break scroll-to-zoom. The Vanta network is loaded lazily, pauses off
+screen, and has a static fallback.
 
-## three.js pinned below 0.187
+## A static hero instead of a WebGL one
 
-ShaderGradient's shaders include `cube_uv_reflection_fragment`, which three.js 0.187 removed, so the
-gradient fails to compile there. three is pinned to 0.186 until ShaderGradient updates.
-
-## Liquid glass samples a live canvas
-
-liquid-glass-js refracts a single html2canvas snapshot of the page. That re-renders the whole DOM,
-breaks on WebGL canvases and freezes anything that moves. The adapted component copies the strip of
-the hero canvas under the nav each frame and refracts that, and is plain frosted glass elsewhere.
+The hero first had a ShaderGradient wave, a Liquid Metal logo and a liquid-glass nav that refracted
+the wave. They loaded after the page, so the hero visibly jumped, and the glass needed the canvas
+to keep a readable buffer, which held the wave to low resolution and made it look choppy. The hero
+is now an SVG of a flow (layout adapted from Watermelon UI's Hero 1, MIT), drawn with the page, and
+the nav is CSS backdrop blur. That also removed React Three Fiber, ShaderGradient and Paper Shaders
+from the bundle. The one moving background left is the Vanta network further down.
 
 ## The engine is a library, not a service
 

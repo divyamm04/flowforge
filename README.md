@@ -144,5 +144,5 @@ pnpm test:perf    # production build; run it alone with `pnpm dev` stopped
 
 ## Credits
 
-`apps/web/src/vendor` holds components from React Bits (MIT + Commons Clause) and the license for
-the liquid-glass shader adapted from liquid-glass-js (MIT).
+`apps/web/src/vendor` holds a component from React Bits (MIT + Commons Clause). The landing hero's
+layout is adapted from Watermelon UI's Hero 1 (MIT).

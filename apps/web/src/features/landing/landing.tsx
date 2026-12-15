@@ -8,23 +8,11 @@ import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import CountUp from "@/vendor/react-bits/CountUp";
-import SplitText from "@/vendor/react-bits/SplitText";
-import { HERO_FALLBACK } from "./hero-gradient";
+import { Hero } from "./hero";
 import { SmoothScroll, useScrollReveal } from "./smooth-scroll";
 
 // WebGL pieces load after the page is interactive and never on the server.
-const HeroGradient = dynamic(() => import("./hero-gradient").then((m) => m.HeroGradient), {
-  ssr: false,
-});
-const MetalLogo = dynamic(() => import("./metal-logo").then((m) => m.MetalLogo), {
-  ssr: false,
-  loading: () => <BrandMark size={128} className="text-accent" />,
-});
 const VantaNet = dynamic(() => import("./vanta-net").then((m) => m.VantaNet), { ssr: false });
-const LiquidGlass = dynamic(() => import("./liquid-glass").then((m) => m.LiquidGlass), {
-  ssr: false,
-  loading: () => <div className="h-14 rounded-2xl border border-white/10 bg-surface/80" />,
-});
 const FlowPreview = dynamic(() => import("./flow-preview").then((m) => m.FlowPreview), {
   ssr: false,
 });
@@ -58,7 +46,7 @@ export function Landing() {
       <SmoothScroll />
 
       <div className="fixed inset-x-0 top-3 z-30 px-4">
-        <LiquidGlass className="mx-auto max-w-5xl" radius={16} source="[data-glass-source] canvas">
+        <div className="mx-auto max-w-5xl rounded-2xl border border-white/10 bg-surface/70 shadow-lg shadow-black/20 backdrop-blur-xl">
           <nav aria-label="Main" className="flex h-14 items-center gap-2 px-4 text-text">
             <Link href="/" className="mr-auto flex items-center gap-2 font-semibold">
               <BrandMark size={22} className="text-accent" />
@@ -84,44 +72,10 @@ export function Landing() {
               Open the editor
             </Link>
           </nav>
-        </LiquidGlass>
+        </div>
       </div>
 
-      <section
-        className="relative isolate flex min-h-[92dvh] items-center overflow-hidden px-4 pt-24 pb-16 text-white"
-        style={{ background: HERO_FALLBACK }}
-      >
-        <HeroGradient />
-        <div className="relative mx-auto w-full max-w-5xl">
-          <MetalLogo size={128} />
-          <SplitText
-            tag="h1"
-            text="Wire AI pipelines together on a canvas."
-            splitType="words"
-            effect="rise"
-            delay={60}
-            duration={0.9}
-            trigger="load"
-            textAlign="left"
-            className="mt-8 max-w-3xl text-5xl leading-[1.05] font-semibold tracking-tight sm:text-7xl"
-          />
-          <p className="mt-6 max-w-xl text-lg text-white/80">
-            Drag in LLM, retrieval and logic nodes, connect them with typed ports, and run them on
-            free models from Groq, Gemini or a local Ollama.
-          </p>
-          <div className="mt-10 flex flex-wrap items-center gap-4">
-            <Link href="/flows" className={PRIMARY}>
-              Open the editor
-            </Link>
-            <a
-              href="#editor"
-              className="rounded-lg px-4 py-3 text-white/85 underline-offset-4 hover:underline"
-            >
-              See it first
-            </a>
-          </div>
-        </div>
-      </section>
+      <Hero />
 
       <section id="editor" className="scroll-mt-24 px-4 py-24">
         <div className="mx-auto max-w-5xl">
