@@ -42,5 +42,5 @@ What I learned building it:
 It runs on free models (Groq, Gemini or a local Ollama). Stack: FastAPI, asyncio, PostgreSQL,
 Next.js, React Flow.
 
-Code: <link to the GitHub repository>
-Live demo: <link to the deployed app>
+Code: https://github.com/divyamm04/flowforge
+Live demo: https://flowforge-nu.vercel.app

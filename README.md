@@ -8,6 +8,9 @@ whole run step by step.
 
 It runs on free models: Groq, Gemini or a local Ollama.
 
+**Live demo:** https://flowforge-nu.vercel.app (the API is on Render's free plan, which sleeps when
+idle, so the first run after a quiet spell can take about a minute to start).
+
 ![A real run of the Support Triage example: the classifier labels the email urgent, the If/Else takes the True branch, and the reply streams in](docs/media/run.gif)
 
 _A real run against Groq, recorded from the app with `scripts/capture-readme.mjs`._
@@ -112,7 +115,8 @@ To run real models, put a free key in `apps/api/.env` (`GROQ_API_KEY` from conso
 With Docker: `docker compose up --build` runs Postgres (with pgvector), the API, a worker and the
 web app on the same ports.
 
-To host it for free (Vercel, Render and Neon), see [`docs/deploy.md`](docs/deploy.md).
+The live demo is hosted for free on Vercel, Render and Neon. To host your own copy, see
+[`docs/deploy.md`](docs/deploy.md).
 
 ## Checks
 
