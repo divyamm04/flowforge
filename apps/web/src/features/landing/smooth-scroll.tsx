@@ -5,15 +5,16 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import { useEffect } from "react";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { useReducedMotion, useTouchScreen } from "@/lib/use-reduced-motion";
 
 gsap.registerPlugin(ScrollTrigger);
 
 /** Lenis smooth scrolling, driven by GSAP's ticker so ScrollTrigger stays in sync. Landing only. */
 export function SmoothScroll() {
   const reduced = useReducedMotion();
+  const touch = useTouchScreen();
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || touch) return;
     const lenis = new Lenis({ autoRaf: false, anchors: true });
     lenis.on("scroll", ScrollTrigger.update);
     const tick = (time: number) => lenis.raf(time * 1000);
@@ -23,7 +24,7 @@ export function SmoothScroll() {
       gsap.ticker.remove(tick);
       lenis.destroy();
     };
-  }, [reduced]);
+  }, [reduced, touch]);
   return null;
 }
 

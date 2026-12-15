@@ -18,6 +18,24 @@ export function useReducedMotion(): boolean {
   );
 }
 
+const TOUCH = "(pointer: coarse)";
+
+/**
+ * A touch screen. Phones keep native scrolling and skip the WebGL background: smooth-scroll
+ * libraries fight touch momentum, and the effects cost more than a phone GPU has to spare.
+ */
+export function useTouchScreen(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const media = window.matchMedia(TOUCH);
+      media.addEventListener("change", onChange);
+      return () => media.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(TOUCH).matches,
+    () => true,
+  );
+}
+
 /** Visible for long enough to be worth rendering. Effects pause when this is false. */
 export function useInViewport(ref: React.RefObject<Element | null>, rootMargin = "200px") {
   return useSyncExternalStore(

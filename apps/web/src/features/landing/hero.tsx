@@ -78,13 +78,15 @@ export function Hero() {
         onToggle: (self) => (self.isActive ? run.play() : run.pause()),
       });
 
-      // The drawing drifts up and fades as the page scrolls away from it.
-      gsap.to(q("[data-art]"), {
-        yPercent: -12,
-        opacity: 0.35,
-        ease: "none",
-        scrollTrigger: { trigger: el, start: "top top", end: "bottom top", scrub: true },
-      });
+      // On wide screens the drawing drifts up and fades as the page scrolls away from it. On
+      // phones it sits below the text, so it stays put.
+      if (window.matchMedia("(min-width: 768px)").matches)
+        gsap.to(q("[data-art]"), {
+          yPercent: -12,
+          opacity: 0.35,
+          ease: "none",
+          scrollTrigger: { trigger: el, start: "top top", end: "bottom top", scrub: true },
+        });
 
       // And leans a little towards the pointer.
       const art = q("[data-parallax]")[0] as HTMLElement;
@@ -104,7 +106,7 @@ export function Hero() {
   return (
     <section
       ref={root}
-      className="ff-hero relative isolate flex min-h-dvh flex-col overflow-hidden text-white selection:bg-white selection:text-black"
+      className="ff-hero relative isolate flex flex-col overflow-hidden md:min-h-dvh text-white selection:bg-white selection:text-black"
       style={{ backgroundColor: HERO_BG }}
     >
       <style>{PENDING_CSS}</style>
@@ -112,10 +114,10 @@ export function Hero() {
         aria-hidden
         data-art
         data-intro
-        className="pointer-events-none absolute right-0 bottom-[22%] -z-10 h-[40%] w-full select-none md:bottom-0 md:h-[80%] md:w-[64%]"
+        className="pointer-events-none relative order-last -z-10 -mt-4 mb-6 h-72 w-full select-none md:absolute md:right-0 md:bottom-0 md:order-none md:m-0 md:h-[80%] md:w-[64%]"
       >
-        {/* Behind the text on narrow screens, so it steps back there. */}
-        <div data-parallax className="absolute inset-0 opacity-60 md:opacity-100">
+        {/* Below the text on phones, behind it to the right on wider screens. */}
+        <div data-parallax className="absolute inset-0">
           <PipelineArt />
         </div>
         <div
@@ -130,7 +132,7 @@ export function Hero() {
         />
       </div>
 
-      <div className="flex flex-1 flex-col justify-between px-6 pt-36 pb-10 md:px-12 md:pb-12 lg:px-20">
+      <div className="flex flex-col justify-between px-6 pt-32 pb-6 md:flex-1 md:px-12 md:pt-36 md:pb-12 lg:px-20">
         <div className="flex max-w-[860px] flex-col gap-8 md:gap-10">
           <h1
             data-intro
@@ -162,7 +164,7 @@ export function Hero() {
 
         <div
           data-intro="fade"
-          className="relative mt-auto flex w-full flex-col justify-between gap-10 pt-16 lg:flex-row lg:items-end"
+          className="relative mt-auto flex w-full flex-col justify-between gap-8 pt-12 md:gap-10 md:pt-16 lg:flex-row lg:items-end"
         >
           <p className="max-w-xl text-base leading-relaxed text-white/80 md:text-lg">
             Drag in LLM, retrieval and logic nodes, connect them with typed ports, and watch them

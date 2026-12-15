@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { useTheme } from "@/components/theme";
-import { useInViewport, useReducedMotion } from "@/lib/use-reduced-motion";
+import { useInViewport, useReducedMotion, useTouchScreen } from "@/lib/use-reduced-motion";
 
 const COLORS = {
   dark: { color: 0x9a5a36, backgroundColor: 0x121417 },
@@ -15,11 +15,12 @@ export function VantaNet({ className = "" }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInViewport(ref);
   const reduced = useReducedMotion();
+  const touch = useTouchScreen();
   const theme = useTheme();
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || !visible || reduced) return;
+    if (!el || !visible || reduced || touch) return;
     let effect: { destroy: () => void } | undefined;
     let cancelled = false;
     void import("vanta/dist/vanta.net.min").then(({ default: NET }) => {
@@ -47,7 +48,7 @@ export function VantaNet({ className = "" }: { className?: string }) {
       cancelled = true;
       effect?.destroy();
     };
-  }, [visible, reduced, theme]);
+  }, [visible, reduced, touch, theme]);
 
   return <div ref={ref} aria-hidden className={className} />;
 }

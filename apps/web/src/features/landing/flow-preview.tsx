@@ -19,6 +19,8 @@ export function FlowPreview() {
         colorMode={theme}
         fitView
         fitViewOptions={{ padding: 0.08 }}
+        // Low enough for the whole flow to fit a phone-width card.
+        minZoom={0.1}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}

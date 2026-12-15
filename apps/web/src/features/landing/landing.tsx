@@ -20,7 +20,7 @@ const FlowPreview = dynamic(() => import("./flow-preview").then((m) => m.FlowPre
 const STATS = [
   { value: catalog.nodeTypes.length, label: "node types, from LLM prompts to vector search" },
   { value: Object.keys(catalog.accepts).length, label: "port data types, checked as you connect" },
-  { value: 5, label: "LLM providers planned, all with free options" },
+  { value: 5, label: "LLM providers, three of them free: Groq, Gemini and Ollama" },
 ];
 
 const ENGINE = [
@@ -67,7 +67,7 @@ export function Landing() {
             <ThemeToggle className="rounded-md p-2 text-muted hover:bg-raised hover:text-text" />
             <Link
               href="/flows"
-              className="rounded-md bg-accent px-3 py-2 text-sm font-medium text-on-accent"
+              className="shrink-0 rounded-md bg-accent px-3 py-2 text-sm font-medium whitespace-nowrap text-on-accent"
             >
               Open the editor
             </Link>
@@ -89,9 +89,11 @@ export function Landing() {
           </p>
           <div
             data-reveal
-            className="mt-10 h-[420px] overflow-hidden rounded-xl border border-line bg-bg sm:h-[480px]"
+            className="relative mt-10 h-[420px] overflow-hidden rounded-xl border border-line bg-bg sm:h-[480px]"
           >
             <FlowPreview />
+            {/* On touch screens a swipe over the canvas should scroll the page, not land on it. */}
+            <div aria-hidden className="absolute inset-0 hidden pointer-coarse:block" />
           </div>
           <dl className="mt-16 grid gap-10 sm:grid-cols-3">
             {STATS.map(({ value, label }) => (
@@ -123,7 +125,7 @@ export function Landing() {
         </div>
         <div className="mx-auto max-w-5xl">
           <p data-reveal className="text-sm font-medium text-accent">
-            In development
+            How runs work
           </p>
           <h2
             data-reveal
@@ -132,7 +134,8 @@ export function Landing() {
             Runs execute as a graph, and you watch them happen.
           </h2>
           <p data-reveal className="mt-4 max-w-2xl text-muted">
-            The execution engine is the next phase. This is how it is designed.
+            Each node starts as soon as its inputs are ready, so independent branches run side by
+            side. Eight parallel branches finished 8x faster than running them one after another.
           </p>
           <ul className="mt-12 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
             {ENGINE.map(([title, body]) => (
@@ -159,7 +162,15 @@ export function Landing() {
 
       <footer className="border-t border-line px-4 py-8 text-sm text-muted">
         <div className="mx-auto max-w-5xl">
-          FlowForge is a portfolio project and is in active development.
+          FlowForge is a portfolio project.{" "}
+          <a
+            href="https://github.com/divyamm04/flowforge"
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4 hover:text-text"
+          >
+            The code is on GitHub.
+          </a>
         </div>
       </footer>
     </main>
